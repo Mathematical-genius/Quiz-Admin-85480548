@@ -376,6 +376,7 @@ body.dimmed #dim-overlay {
   <i class="fas fa-book mr-2"></i>คลังแบบทดสอบ
 </button>
 
+<button id="cleanup-v4-btn" class="bg-red-50 text-red-700 border border-red-200 px-4 py-2 rounded-lg font-semibold hover:bg-red-100 flex items-center gap-2 shrink-0"><i class="fas fa-database"></i> Firebase Cleanup</button>
 <button id="open-blueprint-projects-btn" class="bg-teal-600 text-white py-2 px-4 rounded-lg font-semibold hover:bg-teal-700 transition-all duration-300 flex items-center shrink-0">
     <i class="fas fa-sitemap mr-2"></i>โปรเจค Blueprint
 </button>
@@ -439,6 +440,7 @@ body.dimmed #dim-overlay {
                 <option value="multiple_choice">แบบเลือกตอบ (ก, ข, ค, ง)</option>
                 <option value="matching">แบบจับคู่ (แยกข้อ)</option>
                 <option value="true_false">แบบถูก/ผิด</option>
+                <option value="complex_true_false">เลือกตอบเชิงซ้อน (ใช่/ไม่ใช่หลายข้อความ)</option>
             </optgroup>
             <optgroup label="แบบเติมคำ">
                 <option value="fill_in_with_choices">เติมคำ (มีตัวเลือกให้)</option>
@@ -693,6 +695,7 @@ body.dimmed #dim-overlay {
                                         <button id="worksheet-tab" class="generation-tab py-2 px-4 font-semibold text-gray-500"><i class="fas fa-print mr-2"></i>สร้างใบงาน</button>
                                     </div>
 
+<button id="onet-json-open-btn" type="button" class="w-full mb-4 bg-teal-600 hover:bg-teal-700 text-white rounded-lg px-4 py-3 font-semibold"><i class="fas fa-file-import mr-2"></i>นำเข้าข้อสอบ JSON / O-NET (ไม่ใช้ AI)</button>
 <div id="blueprint-input-area" class="hidden space-y-4">
 
     <label class="block text-sm font-medium text-gray-700">ปุ่มลัด (Blueprint Shortcuts):</label>
@@ -831,7 +834,7 @@ body.dimmed #dim-overlay {
         <input id="original-mode-checkbox" type="checkbox" class="h-4 w-4 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500">
         <label for="original-mode-checkbox" class="ml-3 block text-sm font-medium text-gray-800">
             สร้างตามรูปแบบต้นฉบับ (Original Mode)
-            <p class="text-xs text-gray-500">AI จะวิเคราะห์และสร้างประเภทคำถามตามไฟล์ต้นฉบับแต่ละข้อโดยอัตโนมัติ</p>
+            <p class="text-xs text-gray-500">AI จะถอดข้อสอบตามต้นฉบับ รวมเลือกตอบเชิงซ้อนเป็นข้อเดียว ตรวจทานโจทย์และเฉลยก่อนบันทึก</p>
         </label>
     </div>
 	
@@ -1294,6 +1297,33 @@ body.dimmed #dim-overlay {
         </div>
     </div>
     
+    <!-- O-NET JSON importer: admin only -->
+    <div id="onet-json-modal" class="fixed inset-0 bg-black/60 z-[65] hidden flex items-center justify-center p-4">
+      <div class="bg-white rounded-xl shadow-xl w-full max-w-4xl max-h-[92vh] overflow-auto p-5 md:p-7">
+        <div class="flex justify-between items-center gap-3"><h3 class="text-xl font-bold text-teal-800">นำเข้าข้อสอบ JSON / O-NET</h3><button type="button" id="onet-json-close" class="text-2xl text-gray-500">&times;</button></div>
+        <p class="text-sm text-gray-600 my-3">รองรับปรนัย เลือกตอบเชิงซ้อน ใช่/ไม่ใช่ และคำตอบตัวเลข • ใช้โจทย์และเฉลยจากไฟล์โดยตรง</p><p class="text-xs text-gray-500 mb-2">เชิงซ้อน: ตอบถูกครบทุกข้อความจึงได้คะแนนทั้งข้อ • สอบปกติ / Sync Mode / นำเสนอ แสดงเป็นข้อเดียว • ตรวจทานและแก้ไขในหน้าต่าง Original Mode หรือสร้างสำเนาใหม่จากข้อสอบเชิงซ้อนเดิม</p>
+        <input id="onet-json-file" type="file" accept=".json,application/json" class="block w-full border rounded p-2 mb-3">
+        <textarea id="onet-json-text" rows="5" class="w-full border rounded p-2 font-mono text-xs" placeholder="หรือวางข้อมูล JSON ที่นี่"></textarea>
+        <div class="flex flex-wrap gap-2 my-3"><button id="onet-json-preview" type="button" class="bg-indigo-600 text-white rounded px-4 py-2">ตรวจสอบและดูตัวอย่าง</button><button id="onet-json-template" type="button" class="border rounded px-4 py-2">ดาวน์โหลดตัวอย่างโครงสร้าง JSON</button></div>
+        <div id="onet-v3-review" class="hidden border rounded-lg p-3 my-3 bg-amber-50 space-y-3">
+  <p class="font-bold text-amber-900" id="onet-v3-review-title">ตรวจทาน Original Mode</p><p class="text-xs text-gray-700">AI อาจถอดสูตร รูป หรือเฉลยผิดได้ ตรวจเทียบกับไฟล์ต้นฉบับทุกข้อก่อนบันทึก • ไม่แก้โจทย์โดยอัตโนมัติ</p>
+  <p id="onet-v3-notes" class="text-sm whitespace-pre-wrap text-amber-900"></p>
+  <div class="grid grid-cols-2 md:grid-cols-4 gap-2" id="onet-v3-weights">
+  <label class="text-xs">ปรนัย / จับคู่<input id="onet-v3-mcq" type="number" min="0.01" max="100" step="any" class="w-full border rounded p-2" value="6"></label>
+  <label class="text-xs">เติมคำ<input id="onet-v3-sa" type="number" min="0.01" max="100" step="any" class="w-full border rounded p-2" value="7"></label>
+  <label class="text-xs">ถูก / ผิด<input id="onet-v3-tf" type="number" min="0.01" max="100" step="any" class="w-full border rounded p-2" value="1"></label>
+  <label class="text-xs">เชิงซ้อน (ทั้งข้อ)<input id="onet-v3-cx" type="number" min="0.01" max="100" step="any" class="w-full border rounded p-2" value="12"></label></div>
+  <div class="flex flex-wrap gap-2"><button type="button" id="onet-v3-p6" class="border rounded bg-white px-3 py-1 text-sm">ชุดฝึก ป.6 (6 / 7.125)</button><button type="button" id="onet-v3-m3" class="border rounded bg-white px-3 py-1 text-sm">ชุดฝึก ม.3 (6 / 7 / 12)</button></div>
+  <div class="grid grid-cols-2 gap-2"><label class="text-xs">เวลาสอบ (นาที)<input id="onet-v3-duration" type="number" min="1" max="300" class="w-full border rounded p-2" value="60"></label><label class="text-xs">คะแนนผ่าน<input id="onet-v3-passing" type="number" min="0" step="any" class="w-full border rounded p-2" value="50"></label></div>
+  <div class="font-bold" id="onet-v3-summary"></div>
+  <div id="onet-v3-fields" class="space-y-2"></div>
+  <label class="flex gap-2 items-start text-sm"><input type="checkbox" id="onet-v3-confirm" class="mt-1">ตรวจทานโจทย์ ตัวเลือก รูปภาพ สูตร และเฉลยครบแล้ว พร้อมใช้ข้อสอบ</label>
+</div>
+<div id="onet-json-feedback" class="text-sm whitespace-pre-wrap" role="status"></div>
+        <div id="onet-json-preview-area" class="mt-3 space-y-3"></div>
+        <div class="sticky bottom-0 bg-white border-t mt-4 pt-3 flex flex-wrap justify-end gap-2"><button id="onet-json-cancel" type="button" class="bg-gray-200 rounded px-4 py-2">ยกเลิก</button><button id="onet-json-save" type="button" disabled class="bg-green-600 text-white rounded px-4 py-2 disabled:opacity-40">บันทึกเข้าโปรเจคและสร้างรหัส</button></div>
+      </div>
+    </div>
     <!-- Modals -->
     <div id="message-modal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center hidden z-50">
         <div class="bg-white p-6 rounded-lg shadow-xl max-w-sm w-full text-center">
@@ -1695,21 +1725,21 @@ body.dimmed #dim-overlay {
                     <p class="block text-sm font-medium text-gray-700 mb-2">
                         <i class="fas fa-balance-scale mr-1"></i> กำหนดคะแนนตามประเภท (ค่าเริ่มต้น 1):
                     </p>
-                    <div class="grid grid-cols-3 gap-3">
-                        <div>
+                    <div id="modal-score-grid" class="grid gap-3" style="grid-template-columns: repeat(3,minmax(0,1fr))">
+                        <div id="modal-score-wrap-mcq">
                             <label class="block text-xs text-gray-500 mb-1">ตัวเลือก / จับคู่</label>
                             <input type="number" id="modal-score-mcq" step="0.001" value="1" class="w-full p-2 border border-gray-300 rounded text-center font-bold text-blue-600">
                         </div>
-                        <div>
+                        <div id="modal-score-wrap-sa">
                             <label class="block text-xs text-gray-500 mb-1">เติมคำ (พิมพ์ตอบ)</label>
                             <input type="number" id="modal-score-sa" step="0.001" value="1" class="w-full p-2 border border-gray-300 rounded text-center font-bold text-purple-600">
                         </div>
-                        <div>
+                        <div id="modal-score-wrap-tf">
                             <label class="block text-xs text-gray-500 mb-1">ถูก / ผิด</label>
                             <input type="number" id="modal-score-tf" step="0.001" value="1" class="w-full p-2 border border-gray-300 rounded text-center font-bold text-green-600">
                         </div>
                     </div>
-                    <p class="text-xs text-gray-400 mt-1">*รองรับทศนิยม (เช่น 6.50, 7.125)</p>
+                    <div id="modal-score-wrap-cx" class="mt-3"><label class="block text-sm font-medium text-gray-700">เลือกตอบเชิงซ้อน (คะแนนทั้งข้อ)</label><input id="modal-score-cx" type="number" min="0.001" step="0.001" value="12" class="w-full border rounded p-2 text-center font-bold text-teal-700"><p class="text-xs text-gray-500 mt-1">ตอบถูกครบทุกข้อความจึงได้คะแนน </p></div><div class="flex gap-2 mt-2 flex-wrap"><button type="button" id="preset-p6" class="border rounded px-3 py-1 text-sm">ชุดฝึก ป.6 (6 / 7.125)</button><button type="button" id="preset-m3" class="border rounded px-3 py-1 text-sm">ชุดฝึก ม.3 (6 / 7 / 12)</button></div><p class="text-xs text-gray-400 mt-1">*รองรับทศนิยม (เช่น 6.50, 7.125) • ค่าชุดฝึก ไม่ใช่เกณฑ์ทางการ สทศ.</p><div id="modal-score-summary" class="mt-2 text-sm font-semibold" aria-live="polite"></div><p id="modal-score-legacy" class="hidden text-xs text-amber-700 mt-1">ข้อสอบนำเข้า V1 เดิมมีข้อย่อยแยกประเภทถูก/ผิดและยังใช้คะแนนเดิม</p>
                 </div>
             </div>
             <div class="flex justify-end gap-3 mt-6">
