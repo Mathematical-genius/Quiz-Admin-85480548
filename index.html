@@ -5,6 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>AI Quiz Generator By Kru Amorn</title>
+    <!-- O-NET Import V7 | PATCH-SYNC-IMAGE-007 -->
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -315,6 +316,16 @@ body.dimmed #dim-overlay {
     border-color: #4b5563; /* border-gray-600 */
 }
 		
+
+    /* PATCH-SYNC-IMAGE-007: responsive question artwork (Sync Mode only). */
+    .sync-question-media { display:flex; justify-content:center; align-items:center; width:100%; max-width:64rem; margin:0 auto 1rem; min-width:0; }
+    .sync-question-media > * { max-width:100%; min-width:0; }
+    .sync-question-media img, .sync-question-media svg,
+    .sync-question-options section > div.flex.justify-center img,
+    .sync-question-options section > div.flex.justify-center svg {
+        display:block; max-width:100% !important; max-height:min(42vh,420px) !important;
+        width:auto !important; height:auto !important; object-fit:contain; margin:0 auto;
+    }
     </style>
 </head>
 
