@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>AI Quiz Generator By Kru Amorn</title>
-    <!-- O-NET Import V7 | PATCH-SYNC-IMAGE-007 -->
+    <!-- O-NET Import V7 | PATCH-SYNC-IMAGE-007 | PATCH-KAHOOT-CONNECT-012 -->
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -382,6 +382,8 @@ body.dimmed #dim-overlay {
   class="bg-purple-600 text-white py-2 px-4 rounded-lg font-semibold hover:bg-purple-700 transition-all duration-300 flex items-center shrink-0">
   <i class="fas fa-bolt mr-2"></i>Live Game
 </button>
+<button id="card-live-pair-open" class="bg-indigo-700 text-white py-2 px-4 rounded-lg font-semibold hover:bg-indigo-800 flex items-center shrink-0"><i class="fas fa-qrcode mr-2"></i>เครื่องสแกน Live Card (QR)</button>
+<button type="button" id="kc-admin-open" class="bg-slate-800 hover:bg-slate-700 text-white py-2 px-4 rounded-lg font-semibold flex items-center shrink-0"><i class="fas fa-gamepad mr-2"></i>Kahoot Connect</button>
 <button id="open-quiz-bank-btn"
   class="bg-blue-600 text-white py-2 px-4 rounded-lg font-semibold hover:bg-blue-700 transition-all duration-300 flex items-center shrink-0">
   <i class="fas fa-book mr-2"></i>คลังแบบทดสอบ
@@ -780,6 +782,7 @@ body.dimmed #dim-overlay {
                                     <div id="topic-input-area" class="space-y-4">
                                         <input type="text" id="topic-input" class="w-full p-3 border border-gray-300 rounded-lg" placeholder="เช่น ทฤษฎีบทพีทาโกรัส">
                                         <button id="generate-from-topic-btn" class="w-full bg-indigo-600 text-white py-3 px-4 rounded-lg font-semibold hover:bg-indigo-700 flex items-center justify-center"><i class="fas fa-cogs mr-2"></i>สร้างแบบทดสอบ</button>
+<button type="button" id="fq-open" class="w-full bg-teal-700 text-white py-3 px-4 rounded-lg font-semibold hover:bg-teal-800 flex items-center justify-center"><i class="fas fa-calculator mr-2"></i>สร้างจากสูตรคณิตศาสตร์ (ไม่ใช้ AI)</button>
                                     </div>
                                     <!-- Text Input -->
                                     <div id="text-input-area" class="hidden space-y-4">
@@ -1212,17 +1215,13 @@ body.dimmed #dim-overlay {
                             <span class="flex-shrink mx-4 text-gray-500">หรือ</span>
                             <div class="flex-grow border-t border-gray-300"></div>
                         </div>
-						
-						<button id="view-my-progress-btn" class="w-full bg-teal-600 text-white py-3 px-4 rounded-lg font-semibold hover:bg-teal-700 flex items-center justify-center">
-    <i class="fas fa-chart-line mr-2"></i>ดูผลการเรียนของฉัน
-</button>
-						
                         <button id="join-live-game-btn" class="w-full bg-purple-600 text-white py-3 px-4 rounded-lg font-semibold hover:bg-purple-700 flex items-center justify-center">
                             <i class="fas fa-flag-checkered mr-2"></i>เข้าร่วมเกมสด
                         </button>
 						<button id="join-group-activity-btn" class="w-full bg-cyan-600 text-white py-3 px-4 rounded-lg font-semibold hover:bg-cyan-700 flex items-center justify-center">
     <i class="fas fa-broadcast-tower mr-2"></i>เข้าร่วมห้องเรียน (Live)
 </button>
+<button type="button" id="kc-student-open" class="w-full bg-slate-800 hover:bg-slate-700 text-white py-3 px-4 rounded-lg font-semibold flex items-center justify-center"><i class="fas fa-gamepad mr-2"></i>เข้าร่วม Kahoot</button>
                     </div>
                 </div>
 
@@ -1312,7 +1311,7 @@ body.dimmed #dim-overlay {
     <div id="onet-json-modal" class="fixed inset-0 bg-black/60 z-[65] hidden flex items-center justify-center p-4">
       <div class="bg-white rounded-xl shadow-xl w-full max-w-4xl max-h-[92vh] overflow-auto p-5 md:p-7">
         <div class="flex justify-between items-center gap-3"><h3 class="text-xl font-bold text-teal-800">นำเข้าข้อสอบ JSON / O-NET</h3><button type="button" id="onet-json-close" class="text-2xl text-gray-500">&times;</button></div>
-        <p class="text-sm text-gray-600 my-3">รองรับปรนัย เลือกตอบเชิงซ้อน ใช่/ไม่ใช่ และคำตอบตัวเลข • ใช้โจทย์และเฉลยจากไฟล์โดยตรง</p><p class="text-xs text-gray-500 mb-2">เชิงซ้อน: ตอบถูกครบทุกข้อความจึงได้คะแนนทั้งข้อ • สอบปกติ / Sync Mode / นำเสนอ แสดงเป็นข้อเดียว • ตรวจทานและแก้ไขในหน้าต่าง Original Mode หรือสร้างสำเนาใหม่จากข้อสอบเชิงซ้อนเดิม</p>
+        <p id="onet-json-help" class="text-sm text-gray-600 my-3">รองรับปรนัย เลือกตอบเชิงซ้อน ใช่/ไม่ใช่ และคำตอบตัวเลข • ใช้โจทย์และเฉลยจากไฟล์โดยตรง</p><p id="onet-json-hint" class="text-xs text-gray-500 mb-2">เชิงซ้อน: ตอบถูกครบทุกข้อความจึงได้คะแนนทั้งข้อ • สอบปกติ / Sync Mode / นำเสนอ แสดงเป็นข้อเดียว • ตรวจทานและแก้ไขในหน้าต่าง Original Mode หรือสร้างสำเนาใหม่จากข้อสอบเชิงซ้อนเดิม</p>
         <input id="onet-json-file" type="file" accept=".json,application/json" class="block w-full border rounded p-2 mb-3">
         <textarea id="onet-json-text" rows="5" class="w-full border rounded p-2 font-mono text-xs" placeholder="หรือวางข้อมูล JSON ที่นี่"></textarea>
         <div class="flex flex-wrap gap-2 my-3"><button id="onet-json-preview" type="button" class="bg-indigo-600 text-white rounded px-4 py-2">ตรวจสอบและดูตัวอย่าง</button><button id="onet-json-template" type="button" class="border rounded px-4 py-2">ดาวน์โหลดตัวอย่างโครงสร้าง JSON</button></div>
@@ -1959,6 +1958,14 @@ body.dimmed #dim-overlay {
             </div>
             
             <div id="sync-variant-selector" class="my-4 text-left">
+                <div class="rounded-xl border border-indigo-200 bg-indigo-50 p-3 mb-4">
+                    <label class="font-bold block mb-2 text-indigo-900">วิธีรับคำตอบ (Sync Mode)</label>
+                    <label class="flex items-center gap-2 p-2 cursor-pointer"><input type="radio" name="syncInputMode" value="device" checked> Device Mode • นักเรียนใช้มือถือ</label>
+                    <label class="flex items-center gap-2 p-2 cursor-pointer"><input type="radio" name="syncInputMode" value="card"> Card Scan Mode • ครูสแกนและยืนยัน (เดิม)</label>
+                    <label class="flex items-center gap-2 p-2 cursor-pointer"><input type="radio" name="syncInputMode" value="card_live"> Live Card Scan • เครื่องหลัก + เครื่องสแกนอัตโนมัติ</label>
+                    <p id="card-mode-hint" hidden class="text-xs text-indigo-800 mt-2">ใช้บัตร Quiz Card 01–60 (ของแอปนี้) • ไม่ใช้มือถือของนักเรียน • ครูยืนยันก่อนปิดรับคำตอบแต่ละรอบ • ปิดระบบเกมและตัวจับเวลาอัตโนมัติ</p>
+                    <p id="card-live-hint" hidden class="text-xs text-indigo-800 mt-2">ใช้บัตร 01–60 ชุดเดิม และอุปกรณ์ครู 2 เครื่องบน HTTPS • สแกนแล้วส่งทันที ล็อกคำตอบแรก • เครื่องหลักแสดงลำดับและรายชื่อที่ยังไม่ส่ง (ค่าเริ่มต้นทั้งหมด) โดยชื่อจริงจะแสดงระหว่างตอบ • เลือกเปิดหรือปิดการจับเวลารายข้อได้ (เชิงซ้อนใช้เวลารวมทั้งข้อ) • ปิดระบบเกม</p>
+                </div>
                 <label class="block text-sm font-medium text-gray-700 mb-2">รูปแบบการเฉลย (Sync Mode):</label>
                 <div class="space-y-2">
     
@@ -2450,7 +2457,158 @@ body.dimmed #dim-overlay {
     </div>
 </div>
 
-    <script type="module" src="script.min.js"></script>
+    <style>
+#kc-modal[hidden], #kc-modal [hidden] {display:none!important}
+#kc-modal {position:fixed;inset:0;z-index:60000;background:rgba(15,23,42,.72);padding:16px;display:flex;align-items:center;justify-content:center}
+#kc-dialog {width:min(100%,960px);max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);overflow:auto;border-radius:18px;background:#fff;color:#1e293b;box-shadow:0 20px 60px #0004}
+#kc-modal .kc-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:42px;padding:9px 14px;border-radius:9px;font-weight:700;text-decoration:none;cursor:pointer;text-align:center}
+#kc-modal .kc-primary{background:#4338ca;color:white;border:1px solid #4338ca}
+#kc-modal .kc-primary:hover{background:#3730a3}
+#kc-modal .kc-secondary{background:#f8fafc;color:#334155;border:1px solid #cbd5e1}
+#kc-modal .kc-danger{background:#fef2f2;color:#991b1b;border:1px solid #fecaca}
+#kc-modal .kc-field{width:100%;border:1px solid #cbd5e1;border-radius:9px;padding:10px 12px;background:#fff;font-size:16px;min-width:0}
+#kc-modal .kc-field:focus{outline:2px solid #818cf8;outline-offset:1px}
+#kc-modal .kc-card{padding:16px;border:1px solid #e2e8f0;border-radius:14px;background:#fff;min-width:0}
+#kc-modal .kc-grid{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,.88fr);gap:16px}
+#kc-modal .kc-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#kc-favorites-list{max-height:360px;overflow:auto}
+#kc-modal .kc-game{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid #e2e8f0}
+#kc-modal .kc-game:last-child{border-bottom:0}
+#kc-modal .kc-student-mode{max-width:460px;margin:auto}
+#kc-modal .kc-help{color:#64748b;font-size:13px;line-height:1.5}
+#kc-modal .kc-note{padding:10px 12px;border-radius:9px;background:#eef2ff;color:#3730a3;font-size:14px}
+#kc-modal .kc-qr{width:min(100%,260px);height:auto;aspect-ratio:1;image-rendering:pixelated;display:block;margin:auto}
+#kc-modal .kc-status{min-height:1.3em;font-size:13px;overflow-wrap:anywhere}
+@media(max-width:680px){#kc-modal{padding:8px}#kc-dialog{max-height:calc(100dvh - 16px)}#kc-modal .kc-grid{grid-template-columns:minmax(0,1fr)}#kc-modal .kc-game{grid-template-columns:minmax(0,1fr)}}
+</style>
+<div id="kc-modal" hidden role="dialog" aria-modal="true" aria-labelledby="kc-heading">
+  <div id="kc-dialog">
+    <header class="flex items-center justify-between gap-3 px-5 py-4 bg-slate-900 text-white rounded-t-2xl">
+      <div><h2 id="kc-heading" class="text-xl font-bold">Kahoot Connect</h2><p id="kc-subheading" class="text-sm text-slate-200"></p></div>
+      <button type="button" id="kc-close" class="px-3 py-1 text-2xl rounded-lg hover:bg-slate-700" aria-label="ปิด">&times;</button>
+    </header>
+    <div id="kc-admin-panel" hidden class="p-4 md:p-5">
+      <div class="kc-grid">
+        <section class="kc-card">
+          <h3 class="font-bold text-lg">ค้นหาและคลังเกม</h3>
+          <p class="kc-help mt-1 mb-3">ค้นหาเกมจริงจาก Discover ของ Kahoot แล้วเปิด Host live ได้เลย ไม่จำเป็นต้องบันทึกเกมก่อน</p>
+          <div class="kc-row mb-4">
+            <a id="kc-discover" href="https://create.kahoot.it/discover" target="_blank" rel="noopener noreferrer" class="kc-btn kc-primary"><i class="fas fa-search"></i>ค้นหาเกม Kahoot <i class="fas fa-external-link-alt text-xs"></i></a>
+            <a href="https://create.kahoot.it/" target="_blank" rel="noopener noreferrer" class="kc-btn kc-secondary"><i class="fas fa-book"></i>บัญชี Kahoot ของฉัน</a>
+          </div>
+          <form id="kc-add-form" class="space-y-2 border-t pt-3">
+            <label for="kc-game-title" class="text-sm font-semibold">ชื่อเกม (ไม่บังคับ)</label>
+            <input id="kc-game-title" class="kc-field" type="text" maxlength="120" placeholder="เช่น สมการกำลังสอง ม.3">
+            <label for="kc-game-url" class="text-sm font-semibold">ลิงก์เกมที่คัดลอกจาก Kahoot</label>
+            <input id="kc-game-url" class="kc-field" type="url" maxlength="1500" placeholder="https://create.kahoot.it/share/..." required>
+            <div class="kc-row">
+              <button type="submit" id="kc-save-favorite" class="kc-btn kc-primary"><i class="fas fa-star"></i>บันทึกเกมโปรด</button>
+              <button type="button" id="kc-bulk-toggle" class="kc-btn kc-secondary">เพิ่มหลายลิงก์</button>
+              <button type="button" id="kc-cancel-edit" class="kc-btn kc-secondary" hidden>ยกเลิกแก้ไข</button>
+            </div>
+          </form>
+          <div id="kc-bulk-panel" hidden class="mt-3 space-y-2">
+            <label for="kc-bulk" class="font-semibold text-sm">วางลิงก์เกมหลายรายการ บรรทัดละ 1 ลิงก์</label>
+            <textarea id="kc-bulk" rows="4" maxlength="150000" class="kc-field" placeholder="https://create.kahoot.it/share/..."></textarea>
+            <button type="button" id="kc-bulk-save" class="kc-btn kc-primary">เพิ่มลงคลัง</button>
+          </div>
+          <div id="kc-library-status" class="kc-status mt-2 text-indigo-700" role="status"></div>
+          <div class="mt-3 border-t pt-3">
+            <div class="flex justify-between gap-2 items-center mb-2"><h4 class="font-bold">เกมโปรด <span id="kc-count" class="text-slate-500 font-normal text-sm"></span></h4></div>
+            <input id="kc-search" class="kc-field" type="search" placeholder="ค้นหาจากเกมที่บันทึกไว้" aria-label="ค้นหาเกมโปรด">
+            <div id="kc-favorites-list" class="mt-2"></div>
+            <div class="kc-row mt-3">
+              <button type="button" id="kc-export" class="kc-btn kc-secondary"><i class="fas fa-download"></i>สำรองคลัง JSON</button>
+              <button type="button" id="kc-import" class="kc-btn kc-secondary"><i class="fas fa-file-import"></i>นำเข้าคลัง</button>
+              <input id="kc-import-file" type="file" accept=".json,application/json" hidden>
+            </div>
+            <p class="kc-help mt-2">เกมโปรดบันทึกในเบราว์เซอร์เครื่องนี้ ย้ายเครื่องได้ด้วยไฟล์สำรอง ไม่เก็บคำถามหรือคะแนนใน Firebase</p>
+          </div>
+        </section>
+        <section class="kc-card">
+          <h3 class="font-bold text-lg">ให้นักเรียนเข้าร่วม</h3>
+          <ol class="list-decimal pl-5 space-y-1 text-sm text-slate-600 my-3">
+            <li>เปิดเกมจริงจาก Kahoot แล้วกด Host live</li>
+            <li>คัดลอก Game PIN หรือลิงก์เข้าร่วมของห้องจาก Kahoot</li>
+            <li>ให้นักเรียนกด “เข้าร่วม Kahoot” ในหน้าแรกของแอป หรือสแกน QR ด้านล่าง</li>
+          </ol>
+          <form id="kc-share-form" class="space-y-2">
+            <label for="kc-share-input" class="text-sm font-semibold">Game PIN หรือลิงก์เข้าร่วม (จากห้องที่กำลังเล่น)</label>
+            <input id="kc-share-input" class="kc-field" type="text" inputmode="text" maxlength="1500" placeholder="เช่น 582419 หรือ https://kahoot.it/..." autocomplete="off" required>
+            <button type="submit" class="kc-btn kc-primary w-full"><i class="fas fa-qrcode"></i>แสดงรหัสและ QR เข้าร่วม</button>
+          </form>
+          <div id="kc-share-status" class="kc-status mt-2 text-indigo-700" role="status"></div>
+          <div id="kc-qr-panel" hidden class="border rounded-xl p-4 mt-2 bg-slate-50 text-center">
+            <p class="text-sm text-slate-600">เข้าร่วม Kahoot จริง</p>
+            <p id="kc-share-pin" class="font-black text-3xl tabular-nums my-2 text-indigo-700 break-all"></p>
+            <canvas id="kc-join-qr" class="kc-qr" aria-label="QR สำหรับเข้าร่วม Kahoot"></canvas>
+            <p id="kc-share-url" class="text-xs break-all mt-2 text-slate-600"></p>
+            <div class="kc-row justify-center mt-3">
+              <button type="button" id="kc-copy-link" class="kc-btn kc-secondary"><i class="fas fa-copy"></i>คัดลอกลิงก์</button>
+              <button type="button" id="kc-clear-share" class="kc-btn kc-secondary">ล้างรหัส</button>
+            </div>
+          </div>
+          <p class="kc-note mt-4">Kahoot เป็นผู้ควบคุมคำถาม เพลง เวลา คะแนน และอันดับจริง การเปิดเกมและการเข้าร่วมจะเปิดเว็บไซต์ทางการในแท็บใหม่ ไม่ใช่การเล่นภายในระบบ Sync ของแอป</p>
+        </section>
+      </div>
+    </div>
+    <div id="kc-student-panel" hidden class="p-5 md:p-7 kc-student-mode">
+      <h3 class="font-bold text-lg">เข้าร่วมเกม Kahoot</h3>
+      <p class="kc-help mt-1 mb-4">ใช้ Game PIN หรือลิงก์ที่ครูได้รับจาก Kahoot ไม่ใช่รหัสเกมสด 2 หลักของแอปนี้</p>
+      <form id="kc-student-form" class="space-y-3">
+        <label for="kc-student-input" class="text-sm font-semibold">Game PIN / ลิงก์เข้าร่วม</label>
+        <input id="kc-student-input" class="kc-field" type="text" maxlength="1500" placeholder="กรอก PIN หรือวางลิงก์" autocomplete="off" required>
+        <button type="submit" class="kc-btn kc-primary w-full"><i class="fas fa-play"></i>เปิด Kahoot เพื่อเข้าร่วม</button>
+      </form>
+      <div id="kc-student-status" role="status" class="kc-status mt-2 text-indigo-700"></div>
+      <div id="kc-student-ready" hidden class="kc-note mt-2">
+        <p id="kc-student-fallback"></p>
+        <a id="kc-student-link" target="_blank" rel="noopener noreferrer" class="kc-btn kc-secondary mt-2 w-full">เปิดหน้าร่วมเล่นอีกครั้ง <i class="fas fa-external-link-alt text-xs"></i></a>
+      </div>
+      <p class="kc-help mt-4">เมื่อเปิด Kahoot แล้วให้ใส่ชื่อหรือทำตามเงื่อนไขของครู ระบบ Kahoot จะบันทึกคะแนนในระบบของ Kahoot เอง</p>
+    </div>
+  </div>
+</div>
+
+<style>
+#fq-modal[hidden],#fq-modal [hidden]{display:none!important}
+.fq-timed{display:block;margin:8px auto;max-width:100%;white-space:normal;text-align:center}
+.fq-timed-start{font-size:16px;font-weight:700;background:#4338ca;color:white;padding:9px 14px;border-radius:9px;border:1px solid #a5b4fc}
+.fq-timed-display{display:block;font-size:clamp(24px,5vw,44px);font-weight:800;letter-spacing:.06em;min-height:1.4em;margin:8px 0;overflow-wrap:anywhere}
+.fq-timed-after[hidden],.fq-timed-display[hidden],.fq-timed-start[hidden]{display:none!important}
+#fq-modal .fq-input{width:100%;border:1px solid #cbd5e1;border-radius:8px;padding:10px;background:white;color:#1e293b;font-size:16px}
+#fq-modal .fq-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#fq-modal .fq-label{display:block;font-weight:600;color:#334155;font-size:14px;margin-bottom:4px}
+@media(max-width:600px){#fq-modal .fq-grid{grid-template-columns:minmax(0,1fr)}}
+</style>
+<div id="fq-modal" hidden role="dialog" aria-modal="true" aria-labelledby="fq-modal-title" class="fixed inset-0 bg-black/60 p-4 flex items-center justify-center" style="z-index:70">
+ <div class="bg-white w-full max-w-2xl rounded-2xl p-5 md:p-6 max-h-[92vh] overflow-auto shadow-2xl">
+   <div class="flex justify-between gap-3 items-center mb-3">
+    <div><h3 id="fq-modal-title" class="font-bold text-xl text-indigo-800">สร้างแบบทดสอบจากสูตรคณิตศาสตร์</h3><p class="text-sm text-gray-600">ใช้ตัวสร้างโจทย์ MKMCLASS ในเครื่อง ไม่เรียก AI</p></div>
+    <button type="button" id="fq-close" aria-label="ปิด" class="text-2xl text-slate-500 px-2">&times;</button>
+   </div>
+   <form id="fq-form" class="space-y-4">
+     <div class="fq-grid">
+       <div><label for="fq-category" class="fq-label">หมวดคำถาม</label><select id="fq-category" class="fq-input"></select></div>
+       <div><label for="fq-submode" class="fq-label">รูปแบบ / ระดับของแม่แบบ</label><select id="fq-submode" class="fq-input"></select></div>
+       <div><label for="fq-type" class="fq-label">ประเภทคำถาม</label><select id="fq-type" class="fq-input"></select></div>
+       <div><label for="fq-count" class="fq-label">จำนวนข้อ</label><input id="fq-count" type="number" min="1" max="100" required class="fq-input" value="15"></div>
+       <div><label for="fq-choices" class="fq-label">จำนวนตัวเลือก (เมื่อมีตัวเลือก)</label><input id="fq-choices" type="number" min="2" max="6" required class="fq-input" value="4"><p class="text-xs text-gray-500 mt-1">แม่แบบที่มีคำตอบจำกัดจะใช้จำนวนตัวเลือกที่เหมาะสมจริง</p></div>
+       <div><label for="fq-passing" class="fq-label">คะแนนผ่าน (ข้อละ 1 คะแนน)</label><input id="fq-passing" type="number" min="0" step="1" required class="fq-input"></div>
+     </div>
+     <div id="fq-timed-setting" class="bg-indigo-50 rounded-lg p-3" hidden>
+       <label class="font-semibold text-sm"><input id="fq-timed" type="checkbox" checked class="mr-2">แสดงตัวเลขตามเวลาแบบต้นฉบับ (กดเริ่มดูโจทย์)</label>
+       <p class="text-xs text-slate-600 mt-1">ถ้าปิด: แสดงข้อมูลทั้งหมดในโจทย์ เหมาะกับใบงาน/แบบทดสอบที่ไม่ต้องจำตัวเลข</p>
+     </div>
+     <div><label for="fq-title" class="fq-label">ชื่อแบบทดสอบ (เว้นว่างเพื่อใช้ชื่อหมวด)</label><input id="fq-title" class="fq-input" maxlength="150" placeholder="เช่น ทบทวนเศษส่วน ม.1"></div>
+     <p class="text-sm text-slate-600">ใช้การตั้งค่าการสลับข้อ การจับเวลา และการแสดงผลจากหน้าโปรเจคเดิม • เชิงซ้อนตอบถูกครบได้ 1 คะแนนทั้งข้อ • สุ่มโจทย์ไม่ซ้ำภายในชุด • ปิดการสร้างข้อสอบซ่อมด้วย AI สำหรับชุดจากสูตร</p>
+     <div id="fq-status" class="text-sm text-red-700" role="status"></div>
+     <button type="submit" id="fq-generate" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white py-3 px-4 rounded-lg font-bold"><i class="fas fa-calculator mr-2"></i>สร้างโจทย์จากสูตรและตรวจทาน</button>
+   </form>
+ </div>
+</div>
+
+<script type="module" src="script.min.js"></script>
 	
 </body>
 </html>
