@@ -1,0 +1,20 @@
+{
+  "manifest.json": 545,
+  "core.js": 1852523,
+  "README.txt": 1790,
+  "index.html": 180202,
+  ".nojekyll": 0,
+  "assets/avatars-02.webp": 1487104,
+  "assets/avatars-01.webp": 1059576,
+  "styles/interface.css": 15486,
+  "styles/themes.css": 19651,
+  "styles/widgets.css": 3200,
+  "styles/base.css": 10618,
+  "styles/game-ui.css": 69348,
+  "modules/formula-engine.js": 239598,
+  "modules/qr-engine.js": 28866,
+  "modules/game-modes.js": 17636,
+  "modules/performance.js": 2548,
+  "modules/theme.js": 10048,
+  "modules/avatar-catalog.js": 36888
+}
