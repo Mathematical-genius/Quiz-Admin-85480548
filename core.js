@@ -3317,7 +3317,7 @@ async function generateLesson(topicOverride = null, gradeLevelOverride = null) {
                     reader.onload = () => resolve(reader.result.split(',')[1]);
                     reader.onerror = reject;
                 });
-                extraParts.push({ inlineData: { mimeType: referenceFile.type, data: refBase64 } });
+                extraParts.push(await mkm293SourcePart(mkm293Mime(referenceFile),refBase64));
             } catch (fileError) {
                 console.error("Could not fetch reference file, proceeding without it.", fileError);
                 showMessage("ไม่สามารถดึงไฟล์อ้างอิงได้ ระบบจะสร้างบทเรียนตามปกติ");
@@ -5067,7 +5067,7 @@ function handleClearAllLinksForTopic(topicId) {
 
 function showPodiumView(players, gameMode = 'live-race', gameData = null) {
     
-    const isMarketMode = gameData?.isBlackMarketEnabled === true;
+    const isMarketMode = gameData?.isBlackMarketEnabled === true || mkm293WagerAllowed(gameData);
 
     // ▼▼▼ [แก้ไขล่าสุด: Exam Mode ตัดข้อความที่ไม่จำเป็นออก] ▼▼▼
     const variantCheck = gameData?.gameVariant || 'classic';
@@ -5807,7 +5807,7 @@ async function selectProjectAndGenerateBlueprintQuiz(topicName, lessonText = nul
             });
             
             // เตรียมข้อมูลไฟล์ในรูปแบบที่ API ต้องการ
-            extraParts = [{ inlineData: { mimeType: referenceFile.type, data: refBase64 } }];
+            extraParts = [await mkm293SourcePart(mkm293Mime(referenceFile),refBase64)];
             messageModal.classList.add('hidden'); // ซ่อน popup เมื่อโหลดเสร็จ
         } catch (fileError) {
             console.error("Could not fetch reference file:", fileError);
@@ -7568,13 +7568,12 @@ async function handleGenerateFromBlueprintWithFiles(blueprintFile, referenceFile
         const extraParts = [];
         if (referenceFile) {
             loaderText.textContent = 'กำลังอ่านไฟล์อ้างอิง...';
-            const refText = await referenceFile.text();
-            extraParts.push({ text: `\n\nไฟล์ข้อสอบอ้างอิง:\n${refText}` });
+            extraParts.push(await mkm293PartForFile(referenceFile));
         }
 
         const promptParts = [
             { text: '...' }, // (Prompt หลักของคุณจะถูกใส่ที่นี่โดย handleApiCall)
-            { inlineData: { mimeType: blueprintFile.type, data: blueprintBase64 } },
+            await mkm293SourcePart(mkm293Mime(blueprintFile),blueprintBase64),
             ...extraParts
         ];
 
@@ -9134,7 +9133,9 @@ function showView(view) {
 document.getElementById('confirm-wager-btn').addEventListener('click', () => {
     const wagerModal = document.getElementById('wager-modal');
     const hiddenInput = document.getElementById('selected-answer-index-hidden-wager');
-    const wagerAmount = document.getElementById('wager-slider').value;
+    const wagerAmount = Number(document.getElementById('wager-slider').value);
+    if(hiddenInput.dataset.roomId&&hiddenInput.dataset.roomId!==currentLiveGameId){wagerModal.classList.add('hidden');showMessage('ห้องเกมเปลี่ยนแล้ว');return;}
+    if(!Number.isFinite(wagerAmount)||wagerAmount<=0){showMessage('เลือกจำนวน P มากกว่า 0');return;}
 
     // ดึงข้อมูลที่เก็บไว้
     const answerValue = hiddenInput.dataset.answerValue;
@@ -11260,6 +11261,10 @@ async function resumeActiveGameSession() {
     }
 }
 
+// V29.3: independent game-P wagers, never academic scores.
+function mkm293WagerAllowed(g){
+ return !!g&&!g.cardMode&&!g.bossMode&&!g.speedRace&&g.gameVariant!=='exam_strict'&&(g.isWagerEnabled??g.isBlackMarketEnabled)===true;
+}
 async function handleUsePowerup(playerName, itemId, question, gameData, playerData) {
     const qIndex = gameData.currentQuestionIndex;
     const flagName = `powerupUsed_q${qIndex}_p${playerName}`;
@@ -11275,6 +11280,7 @@ async function handleUsePowerup(playerName, itemId, question, gameData, playerDa
 
     // กรณีพิเศษ: คูณเดิมพัน (ทำงานในเครื่อง)
     if (itemId === 'wagerMultiplier') {
+        if(!mkm293WagerAllowed(gameData)||!(Number(playerData.totalPoints)>0)){showMessage('ยังไม่มี P หรือห้องนี้ไม่เปิดเดิมพัน');return;}
         sessionStorage.setItem(flagName, itemId);
         playSystemSound('powerup'); // [เพิ่ม] เสียงใช้ไอเทม
         renderStudentSyncQuestionView(gameData);
@@ -12528,7 +12534,7 @@ async function generateQuizForSingleTopic(selectedTopic) {
                 refReader.onerror = (error) => reject(error);
             });
             referenceParts = [
-                { inlineData: { mimeType: referenceFile.type, data: refBase64 } }
+                await mkm293SourcePart(mkm293Mime(referenceFile),refBase64)
             ];
         } catch (error) {
             console.error("Error reading reference file for single topic:", error);
@@ -12569,7 +12575,7 @@ async function handleGenerateFromBlueprint(prebuiltParts = null) {
             reader.onload = () => resolve(reader.result.split(',')[1]);
             reader.onerror = reject;
         });
-        parts = [{ text: "PROMPT_PLACEHOLDER" }, { inlineData: { mimeType: blueprintFile.type, data: blueprintBase64 } }];
+        parts = [{ text: "PROMPT_PLACEHOLDER" }, await mkm293SourcePart(mkm293Mime(blueprintFile),blueprintBase64)];
 
         if (referenceInput.files.length > 0) {
              const referenceFile = referenceInput.files[0];
@@ -12580,7 +12586,7 @@ async function handleGenerateFromBlueprint(prebuiltParts = null) {
                 reader.onload = () => resolve(reader.result.split(',')[1]);
                 reader.onerror = reject;
              });
-             const refPart = { inlineData: { mimeType: referenceFile.type, data: refBase64 } };
+             const refPart = await mkm293SourcePart(mkm293Mime(referenceFile),refBase64);
              parts.push(refPart);
              extraParts.push(refPart); 
         }
@@ -12724,7 +12730,7 @@ ${qualityDirective}
 
     parts[0].text = prompt; // ใส่ Prompt ที่สมบูรณ์เข้าไปใน placeholder
 
-    await handleApiCall(parts, 'AI กำลังวิเคราะห์ Blueprint และสร้างแบบทดสอบ...', finalSchema);
+    await handleApiCall(parts, 'AI กำลังวิเคราะห์ Blueprint และสร้างแบบทดสอบ...', finalSchema,null,true,currentProjectId,null,true,{validate:true});
 }
 
 // ▼▼▼ เพิ่มฟังก์ชันใหม่นี้เข้าไปในส่วน <script> ▼▼▼
@@ -12753,7 +12759,7 @@ function getCentralPotHTML(gameData) {
     // ▲▲▲
 
     const potValue = gameData.centralPot || 0;
-    const isMarketMode = gameData.isBlackMarketEnabled === true;
+    const isMarketMode = gameData.isBlackMarketEnabled === true || mkm293WagerAllowed(gameData);
 
     // ถ้าไม่ได้เปิดโหมดตลาดมืด ไม่ต้องแสดง
     if (!isMarketMode) return '';
@@ -13017,7 +13023,7 @@ const variantCheck = gameData.gameVariant || 'classic';
     const maxPoints = Math.max(...playersWithScores.map(p => p.totalPoints), -Infinity);
     const maxRawScore = Math.max(...playersWithScores.map(p => p.realScore), -Infinity);
 
-    const isMarketMode = gameData.isBlackMarketEnabled === true;
+    const isMarketMode = gameData.isBlackMarketEnabled === true || mkm293WagerAllowed(gameData);
 
     // 2. จัดเรียง (Sorting)
     const sortedPlayers = [...playersWithScores].sort((a, b) => {
@@ -13716,7 +13722,7 @@ async function handleGenerateParallelTest(shortcutFile = null) {
     reader.onload = async () => {
         try {
             const base64String = reader.result.split(',')[1];
-            const mimeType = fileToProcess.type || 'application/pdf';
+            const mimeType = mkm293Mime(fileToProcess);
             loaderText.textContent = 'กำลังสร้างโจทย์คู่ขนานและตรวจเฉลยทุกข้อ...';
 
             const prompt = `
@@ -13743,7 +13749,7 @@ async function handleGenerateParallelTest(shortcutFile = null) {
                 required:['questionText','questionType']
             };
             const finalSchema = { type:'OBJECT', properties:{ topic:{type:'STRING'}, questions:{type:'ARRAY',items:itemSchema} }, required:['topic','questions'] };
-            const parts = [{text:prompt},{inlineData:{mimeType,data:base64String}}];
+            const parts = [{text:prompt},await mkm293SourcePart(mimeType,base64String)];
 
             // ขอข้อมูลโดยยังไม่แสดงผล เพื่อให้ตรวจ/ซ่อมเฉลยก่อน Preview
             let generated;
@@ -15190,7 +15196,7 @@ async function analyzeFileForTopics(file) {
         await new Promise((resolve, reject) => {
             reader.onload = () => {
                 fileDataBase64 = reader.result.split(',')[1];
-                fileMimeType = file.type;
+                fileMimeType = mkm293Mime(file);
                 resolve();
             };
             reader.onerror = (error) => reject(error);
@@ -15214,13 +15220,13 @@ async function analyzeFileForTopics(file) {
 
         const parts = [
             { text: prompt },
-            { inlineData: { mimeType: fileMimeType, data: fileDataBase64 } }
+            await mkm293SourcePart(fileMimeType,fileDataBase64)
         ];
 
         // --- ⭐ START: นี่คือส่วนที่แก้ไข ---
         // เราเรียก handleApiCall โดยเพิ่ม `false` เข้าไปเป็น parameter ตัวสุดท้าย
         // เพื่อบอกว่า "ไม่ต้องแสดงผลลัพธ์ (ไม่ต้องเรียก displayGeneratedQuiz)"
-        const result = await handleApiCall(parts, "กำลังวิเคราะห์หัวข้อ...", schema, null, false);
+        const result = await handleApiCall(parts, "กำลังวิเคราะห์หัวข้อ...", schema, null, false,null,null,false,true);
         // --- ⭐ END: สิ้นสุดส่วนที่แก้ไข ---
         
         if (result && result.topics) {
@@ -15374,10 +15380,10 @@ async function generateHybridQuizForTopic(selectedTopic) {
 
         const parts = [
             { text: prompt },
-            { inlineData: { mimeType: fileMimeType, data: fileDataBase64 } }
+            await mkm293SourcePart(fileMimeType,fileDataBase64)
         ];
 
-        await handleApiCall(parts, `กำลังสร้างแบบทดสอบ "${selectedTopic}"...`, finalSchema);
+        await handleApiCall(parts, `กำลังสร้างแบบทดสอบ "${selectedTopic}"...`, finalSchema,null,true,currentProjectId,null,true,{validate:true});
 
     } catch (error) {
         console.error("Error generating hybrid quiz:", error);
@@ -15387,6 +15393,78 @@ async function generateHybridQuizForTopic(selectedTopic) {
         loader.classList.add('hidden');
     }
 }
+
+// V29.3: normalize supported input files before sending them to the same Gemini model.
+function mkm293Mime(file){
+ const name=String(file.name||'').toLowerCase();
+ if(name.endsWith('.pdf'))return 'application/pdf';
+ if(name.endsWith('.txt'))return 'text/plain';
+ if(name.endsWith('.docx'))return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+ return file.type||'';
+}
+function mkm293Bytes(base64){return Uint8Array.from(atob(base64),ch=>ch.charCodeAt(0));}
+function mkm293DecodeText(bytes){
+ if(bytes[0]===255&&bytes[1]===254)return new TextDecoder('utf-16le').decode(bytes);
+ if(bytes[0]===254&&bytes[1]===255)return new TextDecoder('utf-16be').decode(bytes);
+ try{return new TextDecoder('utf-8',{fatal:true}).decode(bytes);}catch(e){return new TextDecoder('windows-874').decode(bytes);}
+}
+async function mkm293ZipEntry(bytes,name){
+ const v=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+ let eocd=-1;for(let p=bytes.length-22;p>=Math.max(0,bytes.length-65557);p--)if(v.getUint32(p,true)===0x06054b50&&p+22+v.getUint16(p+20,true)===bytes.length){eocd=p;break;}
+ if(eocd<0)throw new Error('ไฟล์ Word ไม่ใช่ DOCX ที่อ่านได้');
+ let p=v.getUint32(eocd+16,true),n=v.getUint16(eocd+10,true);
+ for(let i=0;i<n;i++){
+  if(p+46>bytes.length||v.getUint32(p,true)!==0x02014b50)throw new Error('โครงสร้าง Word ไม่สมบูรณ์');
+  const method=v.getUint16(p+10,true),size=v.getUint32(p+20,true),expanded=v.getUint32(p+24,true),len=v.getUint16(p+28,true),extra=v.getUint16(p+30,true),comment=v.getUint16(p+32,true),offset=v.getUint32(p+42,true);
+  if(p+46+len+extra+comment>bytes.length)throw new Error('ไฟล์ Word ไม่สมบูรณ์');
+  const entry=new TextDecoder().decode(bytes.subarray(p+46,p+46+len));p+=46+len+extra+comment;
+  if(entry!==name)continue;
+  if(expanded>8*1024*1024||offset+30>bytes.length||v.getUint32(offset,true)!==0x04034b50)throw new Error('ไฟล์ Word ใหญ่หรือเสียหาย');
+  const start=offset+30+v.getUint16(offset+26,true)+v.getUint16(offset+28,true);if(start+size>bytes.length)throw new Error('ไฟล์ Word ไม่สมบูรณ์');
+  const compressed=bytes.subarray(start,start+size);
+  if(method===0){if(compressed.length!==expanded)throw new Error('ไฟล์ Word เสียหาย');return compressed;}
+  if(method!==8||typeof DecompressionStream==='undefined')throw new Error('เบราว์เซอร์นี้อ่าน Word ไม่ได้ กรุณาแปลงเป็น PDF');
+  let reader;try{reader=new Blob([compressed]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();}catch(e){throw new Error('เบราว์เซอร์นี้อ่าน Word ไม่ได้ กรุณาแปลงเป็น PDF');}
+  const chunks=[];let total=0;
+  try{while(true){const {done,value}=await reader.read();if(done)break;total+=value.length;if(total>8*1024*1024||total>expanded)throw new Error('ไฟล์ Word ใหญ่หรือเสียหาย');chunks.push(value);}}
+  finally{await reader.cancel().catch(()=>{});}
+  if(total!==expanded)throw new Error('ไฟล์ Word ไม่สมบูรณ์');const out=new Uint8Array(total);let pos=0;for(const b of chunks){out.set(b,pos);pos+=b.length;}return out;
+ }
+ throw new Error('ไม่พบเนื้อหา Word');
+}
+async function mkm293DocxText(base64){
+ const xml=new TextDecoder().decode(await mkm293ZipEntry(mkm293Bytes(base64),'word/document.xml'));
+ const dom=new DOMParser().parseFromString(xml,'application/xml');
+ if(dom.querySelector('parsererror'))throw new Error('ไม่สามารถอ่านโครงสร้าง Word');
+ const word='http://schemas.openxmlformats.org/wordprocessingml/2006/main',math='http://schemas.openxmlformats.org/officeDocument/2006/math';
+ if(dom.getElementsByTagNameNS(word,'drawing').length||dom.getElementsByTagNameNS(word,'pict').length||dom.getElementsByTagNameNS(math,'oMath').length)
+  throw new Error('Word มีรูปหรือสมการแบบ Office Math กรุณาบันทึกเป็น PDF เพื่อรักษาโจทย์และสูตร');
+ const paragraph=p=>Array.from(p.getElementsByTagNameNS(word,'t')).map(t=>t.textContent).join('');
+ const body=dom.getElementsByTagNameNS(word,'body')[0];if(!body)throw new Error('ไม่พบเนื้อหา Word');
+ const lines=Array.from(body.children).flatMap(el=>{
+  if(el.localName==='p')return [paragraph(el)];
+  if(el.localName==='tbl')return Array.from(el.children).filter(row=>row.localName==='tr').map(row=>Array.from(row.children).filter(cell=>cell.localName==='tc').map(cell=>Array.from(cell.getElementsByTagNameNS(word,'p')).map(paragraph).join(' ')).join(' | '));
+  return Array.from(el.getElementsByTagNameNS(word,'p')).map(paragraph);
+ }).filter(x=>x.trim());
+ if(!lines.length)throw new Error('ไม่พบข้อความใน Word');
+ return lines.join('\n');
+}
+async function mkm293SourcePart(mime,base64){
+ if(!base64)throw new Error('ไฟล์ว่างหรืออ่านไฟล์ไม่ได้');
+ if(base64.length>27*1024*1024)throw new Error('ไฟล์ใหญ่เกิน 20 MB กรุณาแบ่งไฟล์');
+ if(mime==='text/plain'||mime==='application/vnd.openxmlformats-officedocument.wordprocessingml.document'){
+  const text=mime==='text/plain'?mkm293DecodeText(mkm293Bytes(base64)):await mkm293DocxText(base64);
+  if(!text.trim())throw new Error('ไฟล์ไม่มีข้อความ');
+  if(text.length>500000)throw new Error('ข้อความในไฟล์ยาวเกินกำหนด กรุณาแบ่งไฟล์');
+  return {text:'[เนื้อหาจากไฟล์ต้นฉบับ]\n'+text};
+ }
+ if(!['application/pdf','image/jpeg','image/png','image/webp','image/gif'].includes(mime))throw new Error('ชนิดไฟล์ไม่รองรับ กรุณาเลือก PDF, DOCX, TXT หรือรูป PNG/JPEG');
+ return {inlineData:{mimeType:mime,data:base64}};
+}
+async function mkm293ReadBase64(file){
+ return await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result).split(',')[1]);r.onerror=()=>reject(new Error('อ่านไฟล์ไม่สำเร็จ'));r.onabort=()=>reject(new Error('ยกเลิกการอ่านไฟล์'));r.readAsDataURL(file);});
+}
+async function mkm293PartForFile(file){return mkm293SourcePart(mkm293Mime(file),await mkm293ReadBase64(file));}
 
 async function handleGenerateFromFileClick() {
     if (!selectedFile) {
@@ -15407,16 +15485,16 @@ async function handleGenerateFromFileClick() {
     loaderText.textContent = 'กำลังอ่านและเตรียมไฟล์...';
 
     try {
-        let base64String = "";
-        let mimeType = selectedFile.type;
+        let base64String="";const file=selectedFile;const mimeType=mkm293Mime(file);
+        if(file.size>20*1024*1024)throw new Error('ไฟล์ใหญ่เกิน 20 MB กรุณาแบ่งไฟล์');
 
         // [เพิ่ม Logic ใหม่] ตรวจสอบการเลือกหน้า PDF
-        if (selectedFile.type === 'application/pdf' && pageRangeInput.trim() !== '') {
+        if (mimeType === 'application/pdf' && pageRangeInput.trim() !== '') {
             
             // 1. อ่านจำนวนหน้าทั้งหมดก่อนเพื่อ Validate
-            const tempBuffer = await selectedFile.arrayBuffer();
+            const tempBuffer = await file.arrayBuffer();
             const tempPdf = await pdfjsLib.getDocument(tempBuffer).promise;
-            const totalPages = tempPdf.numPages;
+            const totalPages = tempPdf.numPages;await tempPdf.destroy();
 
             // 2. แปลงเลขหน้า
             const selectedPages = parsePageSelection(pageRangeInput, totalPages);
@@ -15424,27 +15502,13 @@ async function handleGenerateFromFileClick() {
             if (selectedPages && selectedPages.length > 0) {
                 loaderText.textContent = `กำลังตัดเลือกเฉพาะหน้า: ${selectedPages.join(', ')} ...`;
                 // 3. สร้าง PDF ใหม่จากหน้าที่เลือก
-                base64String = await createPdfFromSelectedPages(selectedFile, selectedPages);
+                base64String = await createPdfFromSelectedPages(file, selectedPages);
                 console.log(`PDF sliced. Pages: ${selectedPages.length}`);
-            } else {
-                // ถ้ากรอกผิด หรือแปลงไม่ได้ ให้ใช้ไฟล์เดิม
-                if (document.getElementById("original-mode-checkbox")?.checked) throw new Error("ช่วงหน้า PDF ไม่ถูกต้อง กรุณาระบุใหม่");
-                console.warn("Invalid page selection, using full file.");
-                base64String = await new Promise((resolve) => {
-                    const reader = new FileReader();
-                    reader.readAsDataURL(selectedFile);
-                    reader.onload = () => resolve(reader.result.split(',')[1]);
-                });
-            }
+            } else {throw new Error("ช่วงหน้า PDF ไม่ถูกต้อง กรุณาระบุใหม่");}
 
         } else {
             // [Logic เดิม] ไม่ใช่ PDF หรือไม่ได้เลือกหน้า
-            base64String = await new Promise((resolve, reject) => {
-                const reader = new FileReader();
-                reader.readAsDataURL(selectedFile);
-                reader.onload = () => resolve(reader.result.split(',')[1]);
-                reader.onerror = (error) => reject(error);
-            });
+            base64String=await mkm293ReadBase64(file);
         }
 
         await generateQuizFromFile(mimeType, base64String);
@@ -15453,8 +15517,7 @@ async function handleGenerateFromFileClick() {
         console.error("Error processing file for AI:", error);
         showMessage(`เกิดข้อผิดพลาดในการประมวลผลไฟล์: ${error.message}`);
         loader.classList.add('hidden');
-        generateBtn.disabled = false;
-    }
+    }finally{loader.classList.add('hidden');generateBtn.disabled=!selectedFile;}
 }
 
 function autoFormatMath(text) {
@@ -15827,8 +15890,9 @@ async function generateQuizFromFile(mimeType, base64Data) {
         
         // ตรวจสอบสถานะ Original Mode
         const isOriginalMode = document.getElementById('original-mode-checkbox').checked;
+        const sourcePart=await mkm293SourcePart(mimeType,base64Data);
         if (isOriginalMode || quizType === "complex_true_false") {
-            return await onetV3Generate({original:isOriginalMode, topic, count:numQuestions, parts:[{inlineData:{mimeType,data:base64Data}}], pdfBase64:mimeType==="application/pdf"?base64Data:null});
+            return await onetV3Generate({original:isOriginalMode, topic, count:numQuestions, parts:[sourcePart], pdfBase64:mimeType==="application/pdf"?base64Data:null});
         }
         const blueprintTopicId = null; 
         const forcedProjectId = currentProjectId;
@@ -15899,17 +15963,19 @@ async function generateQuizFromFile(mimeType, base64Data) {
 
             let specificItemSchema;
 
-            if (quizType.includes('multiple') || quizType.includes('ปรนัย')) {
+            if (quizType==='fill_in_with_choices'||quizType.includes('multiple') || quizType.includes('ปรนัย')) {
                 specificItemSchema = {
                     type: "OBJECT",
                     properties: {
                         questionText: { type: "STRING" },
-                        questionType: { type: "STRING", "enum": ["multiple_choice"] },
+                        questionType: { type: "STRING", "enum": [quizType==="fill_in_with_choices"?"fill_in_with_choices":"multiple_choice"] },
                         options: { type: "ARRAY", items: { type: "STRING" }, description: `ตัวเลือก ${numChoices} ข้อ` },
                         correctAnswerIndex: { type: "NUMBER" }
                     },
                     required: ["questionText", "questionType", "options", "correctAnswerIndex"]
                 };
+             } else if (quizType==='fill_in_no_choices'||quizType==='short_answer') {
+                specificItemSchema={type:'OBJECT',properties:{questionText:{type:'STRING'},questionType:{type:'STRING',enum:[quizType]},idealAnswer:{type:'STRING'}},required:['questionText','questionType','idealAnswer']};
             } else if (quizType.includes('true') || quizType.includes('ถูกผิด')) {
                 specificItemSchema = {
                     type: "OBJECT",
@@ -15937,13 +16003,13 @@ async function generateQuizFromFile(mimeType, base64Data) {
                     type: "OBJECT",
                     properties: {
                         questionText: { type: "STRING" },
-                        questionType: { type: "STRING", "enum": ["multiple_choice", "short_answer", "true_false", "matching_item"] },
+                        questionType: { type: "STRING", "enum": ["multiple_choice", "short_answer", "true_false", "matching_item","fill_in_with_choices","fill_in_no_choices"] },
                         options: { type: "ARRAY", items: { type: "STRING" } },
                         correctAnswerIndex: { type: "NUMBER" },
                         idealAnswer: { type: "STRING" },
                         correctAnswer: { type: "BOOLEAN" },
                         stem: { type: "STRING" },
-                        correctResponse: { type: "STRING" }
+                        correctResponse: { type: "STRING" }, allResponses:{type:"ARRAY",items:{type:"STRING"}}
                     },
                     required: ["questionText", "questionType"]
                 };
@@ -15982,13 +16048,13 @@ async function generateQuizFromFile(mimeType, base64Data) {
 
         const apiPayload = [
             { text: prompt },
-            { inlineData: { mimeType: mimeType, data: base64Data } }
+            sourcePart
         ];
 
         // [Bugfix 4] Normal Mode จากไฟล์ให้กระจายตำแหน่งเฉลยด้วยกลไกเดียวกับการสร้างจากหัวข้อ/เนื้อหา
         // แต่ Original Mode ต้องรักษาลำดับตัวเลือกจากต้นฉบับ จึงไม่ทำการ balance
         const shouldBalanceGeneratedMcq = !isOriginalMode;
-        await handleApiCall(apiPayload, loadingMessage, finalSchema, null, true, forcedProjectId, blueprintTopicId, shouldBalanceGeneratedMcq);
+        await handleApiCall(apiPayload, loadingMessage, finalSchema, null, true, forcedProjectId, blueprintTopicId, shouldBalanceGeneratedMcq,{validate:true,expected:numQuestions});
     }
 
 
@@ -16052,7 +16118,18 @@ function balanceGeneratedMcqAnswerPositions(parsedData) {
 }
 // ▲▲▲ [สิ้นสุดส่วนเพิ่มใหม่] ▲▲▲
 
-async function handleApiCall(promptOrParts, loadingMessage, schema, singleQuestionIndex = null, shouldDisplayQuiz = true, forcedProjectId = null, blueprintTopicId = null, balanceGeneratedMcq = false) {
+function mkm293FileIssues(data){
+ const issues=getQuizAnswerIntegrityIssues(data);
+ for(const [i,q] of (data.questions||[]).entries()){
+   const type=resolveQuestionTypeForIntegrity(q,data.quizType);
+   if(isMultipleChoiceType(type)&&(!Number.isInteger(q.correctAnswerIndex)||q.correctAnswerIndex<0))issues.push('ข้อ '+(i+1)+': ไม่มีเฉลยที่ระบุได้');
+   const options=isMultipleChoiceType(type)?q.options:type==='matching_item'?q.allResponses:null;
+   if(Array.isArray(options)&&new Set(options.map(v=>normalizeComparableAnswer(String(v)))).size!==options.length)issues.push('ข้อ '+(i+1)+': มีตัวเลือกซ้ำ');
+   if(type==='matching_item'&&(!Array.isArray(options)||options.length<2))issues.push('ข้อ '+(i+1)+': ตัวเลือกจับคู่ไม่ครบ');
+ }
+ return issues;
+}
+async function handleApiCall(promptOrParts, loadingMessage, schema, singleQuestionIndex = null, shouldDisplayQuiz = true, forcedProjectId = null, blueprintTopicId = null, balanceGeneratedMcq = false, fileRequest=false) {
     const quizGenArea = document.getElementById('quiz-generation-area');
     const loader = document.getElementById('loader');
     const loaderText = document.getElementById('loader-text');
@@ -16087,6 +16164,14 @@ async function handleApiCall(promptOrParts, loadingMessage, schema, singleQuesti
             };
         }
 
+        let rawText;
+        if(fileRequest&&schema){
+            const first=parts[0];if(!first||typeof first.text!=='string')throw new Error('ไม่พบคำสั่งสร้างข้อสอบ');
+            for(let attempt=0;attempt<2;attempt++){
+              try{rawText=JSON.stringify(await callAnalysisApi(first.text,schema,{parts:parts.slice(1),timeoutMs:100000,maxOutputTokens:24576,thinkingBudget:2048}));break;}
+              catch(e){if(attempt||e.retryable===false||/หมดเวลา|timeout/i.test(e.message||''))throw e;loaderText.textContent='AI ส่งข้อมูลไม่ครบ กำลังลองอีกครั้ง…';}
+            }
+        }else{
         const apiKey = "AQ.Ab8RN6" + "KRPTlciYgjeRPdSNyAL0VLpAPibrecJ_ljiMhoJDljKQ"; 
         const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
         
@@ -16108,7 +16193,9 @@ async function handleApiCall(promptOrParts, loadingMessage, schema, singleQuesti
             return null; 
         }
 
-        const rawText = result.candidates[0].content.parts[0].text;
+        rawText = result.candidates[0].content.parts[0].text;
+
+        }
 
         if (schema) {
             let jsonText = rawText;
@@ -16118,6 +16205,9 @@ async function handleApiCall(promptOrParts, loadingMessage, schema, singleQuesti
                 jsonText = jsonText.substring(3, jsonText.length - 3).trim();
             }
             let parsedData = JSON.parse(jsonText);
+            if(fileRequest?.validate&&Array.isArray(parsedData.questions)){
+                for(const q of parsedData.questions)if(q.correctAnswerIndex===null||q.correctAnswerIndex===''||q.correctAnswerIndex===undefined)q.correctAnswerIndex=-1;
+            }
 
             // กระจายตำแหน่งเฉลยเฉพาะ flow การสร้างข้อสอบใหม่ที่ร้องขอไว้
             // ไม่แตะการเรียก handleApiCall อื่น ๆ เพื่อรักษาพฤติกรรมเดิมทั้งหมด
@@ -16130,7 +16220,7 @@ async function handleApiCall(promptOrParts, loadingMessage, schema, singleQuesti
                 // 1. หาข้อที่เป็นแบบจับคู่
                 const matchingQs = parsedData.questions.filter(q => q.questionType === 'matching_item');
                 
-                if (matchingQs.length > 1) {
+                if (matchingQs.length > 1&&!fileRequest?.validate) {
                     // 2. รวบรวม "คำตอบที่ถูกต้อง" (correctResponse) จากทุกข้อมาไว้ในกองกลาง
                     // (กรองค่าว่างทิ้งไป เพื่อความชัวร์)
                     const sharedPool = matchingQs.map(q => q.correctResponse).filter(ans => ans && ans.trim() !== "");
@@ -16149,6 +16239,16 @@ async function handleApiCall(promptOrParts, loadingMessage, schema, singleQuesti
             }
             // ▲▲▲ [สิ้นสุดการแก้ไข] ▲▲▲
 
+            if(fileRequest?.validate){
+                if(!Array.isArray(parsedData.questions)||!parsedData.questions.length)throw new Error('AI ไม่ส่งรายการข้อสอบ');
+                if(fileRequest.expected&&parsedData.questions.length!==fileRequest.expected)throw new Error('AI ส่งข้อสอบ '+parsedData.questions.length+' ข้อ จากที่ขอ '+fileRequest.expected+' ข้อ กรุณาลองสร้างใหม่');
+                parsedData.questions.forEach(q=>{if(!q.questionType)q.questionType=resolveQuestionTypeForIntegrity(q,parsedData.quizType);});
+                if(mkm293FileIssues(parsedData).length){loaderText.textContent='กำลังตรวจและเติมเฉลยที่ขาด…';await ensureQuizAnswerIntegrity(parsedData,null,{contextLabel:'สร้างข้อสอบจากไฟล์'});}
+                const issues=mkm293FileIssues(parsedData);if(issues.length)throw new Error('ข้อมูลข้อสอบยังไม่ครบ: '+issues.slice(0,4).join(' | '));
+                sanitizeQuizData(parsedData);
+                const finalIssues=mkm293FileIssues(parsedData);if(finalIssues.length)throw new Error('ข้อมูลข้อสอบยังไม่ครบหลังจัดรูปแบบสูตร: '+finalIssues.slice(0,4).join(' | '));
+                if(forcedProjectId&&currentProjectId!==forcedProjectId)throw new Error('โปรเจคเปลี่ยนระหว่างสร้าง');
+            }
             if (shouldDisplayQuiz) {
                 if (singleQuestionIndex !== null) {
                     // [Bugfix 1] กรณีสร้างใหม่รายข้อ ต้องนำผลลัพธ์จาก AI ไปแทนข้อเดิมจริง ๆ
@@ -17347,6 +17447,7 @@ function showGameStartConfirmationModal(quizId, mode, topic) {
     document.getElementById('sync-timer-enable-checkbox').disabled=false;
     document.getElementById('sync-timer-duration-input').disabled=false;
     document.getElementById('enable-black-market-checkbox').disabled=false;
+    document.getElementById('enable-wager-checkbox').disabled=false;
     const cardHint=document.getElementById('card-mode-hint');if(cardHint)cardHint.hidden=true;
     const cardLiveHint=document.getElementById('card-live-hint');if(cardLiveHint)cardLiveHint.hidden=true;
     // --- จัดการการแสดงผล UI ตามโหมด ---
@@ -22324,6 +22425,7 @@ async function generateWorksheet() {
     const subjectPrefix = isNormalTopic ? "" : "คณิตศาสตร์";
 
     const worksheetWindow = window.open('', '_blank');
+    if(!worksheetWindow){showMessage('เบราว์เซอร์ปิดกั้นหน้าต่างใบงาน กรุณาอนุญาตป๊อปอัปแล้วลองใหม่');return;}
     worksheetWindow.document.write('<h1></h1>');
     
     const numQuestions = parseInt(document.getElementById('num-questions').value);
@@ -22492,7 +22594,8 @@ async function handleStartSyncMode(quizId, shouldSave = false, variant = 'classi
             
             // บันทึกการตั้งค่า
             isOnetMode: cardMode && !speedRaceSettings, // card mode uses weighted scores without game bonuses
-            isBlackMarketEnabled: blackMarketEnabled,     
+            isBlackMarketEnabled: blackMarketEnabled,
+            isWagerEnabled:!bossMode&&!cardMode&&!speedRaceSettings&&variant!=='exam_strict'&&document.getElementById("enable-wager-checkbox")?.checked!==false,     
             isConfidenceScoringEnabled: confidenceEnabled, 
             
             showSlowResponders: true,
@@ -22519,16 +22622,41 @@ async function handleStartSyncMode(quizId, shouldSave = false, variant = 'classi
 }
 
 // V29.1: score each Sync round exactly once in a transaction. All reads precede writes.
-function mkm291ScoreSync(g){
+function mkm293Bounded(p,ms,message){
+ let timer;return Promise.race([p,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(message)),ms);})]).finally(()=>clearTimeout(timer));
+}
+function mkm293Active(job){
+ return mkm291ScoreJob===job&&currentLiveGameId===job.roomId&&cachedGameData?.currentQuestionIndex===job.round&&cachedGameData?.status==='results'&&!cachedGameData.scoresCalculated&&!liveGameView.classList.contains('hidden')&&currentMode==='admin';
+}
+function mkm293ClearJob(){if(mkm291ScoreJob)clearTimeout(mkm291ScoreJob.watchdog);mkm291ScoreJob=null;}
+function mkm293Schedule(job,ms){clearTimeout(job.watchdog);if(mkm293Active(job))job.watchdog=setTimeout(()=>void mkm293Recover(job),ms);}
+async function mkm293Recover(job,manual=false){
+ if(!mkm293Active(job)||job.recovering)return;
+ job.recovering=true;job.slow=true;job.error=null;
+ mkm291ScoringStatus(cachedGameData);
+ try{
+  const ref=doc(db,`artifacts/${appId}/public/data/syncGames`,job.roomId);
+  const snap=await mkm293Bounded(getDocFromServer(ref),8000,'ตรวจสถานะจากเซิร์ฟเวอร์หมดเวลา');
+  if(!mkm293Active(job))return;
+  const fresh=snap.data();if(!fresh)throw new Error('ไม่พบห้องเกม');
+  if(fresh.scoresCalculated||fresh.status!=='results'||fresh.currentQuestionIndex!==job.round){
+   cachedGameData=fresh;if(fresh.shuffledQuiz)currentQuizData=fresh.shuffledQuiz;mkm293ClearJob();syncDataAndRender();return;
+  }
+  if(manual||job.attempt<2){mkm293ClearJob();mkm291ScoreSync(fresh,manual?1:job.attempt+1);return;}
+  job.error=new Error('ยังไม่ได้รับการยืนยันจากเซิร์ฟเวอร์');
+ }catch(e){job.error=e;}finally{job.recovering=false;if(mkm293Active(job))mkm291ScoringStatus(cachedGameData);}
+}
+function mkm291ScoreSync(g,attempt=1){
  const roomId=currentLiveGameId,currentIndex=g.currentQuestionIndex,key=roomId+':'+currentIndex;
  if(!mkm291PlayersReady||g.scoresCalculated||g.status!=='results'||g.cardMode)return;
  if(mkm291ScoreJob?.key===key)return mkm291ScoreJob.promise;
- const job={key,error:null};mkm291ScoreJob=job;
+ const job={key,roomId,round:currentIndex,attempt,error:null};mkm291ScoreJob=job;
+ mkm293Schedule(job,10000);
  const playerIds=Object.keys(cachedPlayerData);
  job.promise=(async()=>{
   try{
    let pzAvailable=true;
-   if(mkm29Enabled(g))try{await mkm29LoadPower();}catch(e){pzAvailable=false;console.warn('Power Zone unavailable',e);}
+   if(mkm29Enabled(g))try{await mkm293Bounded(mkm29LoadPower(),6000,'โหลด Power Zone หมดเวลา');}catch(e){pzAvailable=false;console.warn('Power Zone unavailable',e);}
    const gameRef=doc(db,`artifacts/${appId}/public/data/syncGames`,roomId);
    await runTransaction(db,async tx=>{
     const fresh=(await tx.get(gameRef)).data();
@@ -22602,7 +22730,7 @@ function mkm291ScoreSync(g){
                                     let finalPoints = player.totalPoints || 0;
                                     finalPoints += pointsToAdd;
 
-                                    const isOnetMode = fresh.isOnetMode === true; // เช็คโหมด
+                                    const isOnetMode = fresh.isOnetMode === true||fresh.shuffledQuiz?.onetImportVersion===2; // weighted O-NET
                     if (!isOnetMode && totalQuestions > 0 && rawScore === totalQuestions) {
                         finalPoints += 1;
                     }
@@ -22638,8 +22766,9 @@ function mkm291ScoreSync(g){
 
    });
   }catch(error){job.error=error;console.error('Sync round transaction',error);}
-  // Keep the per-round job registered until a new round; retry only on explicit request.
-  if(currentLiveGameId===roomId&&cachedGameData?.currentQuestionIndex===currentIndex&&cachedGameData?.status==='results'&&!liveGameView.classList.contains('hidden'))syncDataAndRender();
+  // Snapshot is normally sufficient; verify once if confirmation has not arrived.
+  if(mkm293Active(job)){mkm291ScoringStatus(cachedGameData);mkm293Schedule(job,job.error?1500:1200);}
+  else clearTimeout(job.watchdog);
  })();
  return job.promise;
 }
@@ -22648,10 +22777,13 @@ function mkm291ScoringStatus(g){
  const next=document.getElementById('next-sync-question-btn');if(!next)return;
  next.disabled=true;
  const job=mkm291ScoreJob,key=currentLiveGameId+':'+g.currentQuestionIndex;
- next.textContent=!mkm291PlayersReady?'กำลังรับข้อมูลผู้เล่น…':job?.key===key&&job.error?'บันทึกคะแนนไม่สำเร็จ':'กำลังบันทึกคะแนน…';
- if(job?.key===key&&job.error){
-  const retry=document.createElement('button');retry.type='button';retry.className='mt-2 w-full bg-amber-400 text-slate-900 rounded-xl p-3 font-bold';retry.textContent='ลองบันทึกคะแนนอีกครั้ง';
-  retry.onclick=()=>{mkm291ScoreJob=null;syncDataAndRender();};next.insertAdjacentElement('beforebegin',retry);
+ const active=job?.key===key;
+ next.textContent=!mkm291PlayersReady?'กำลังรับข้อมูลผู้เล่น…':active&&job.error?'ยังไม่ได้ยืนยันการบันทึกคะแนน':active&&job.slow?'กำลังตรวจสอบสถานะคะแนน…':'กำลังบันทึกคะแนน…';
+ document.getElementById('mkm293-retry-score')?.remove();
+ if(active&&(job.error||job.slow)){
+  const retry=document.createElement('button');retry.id='mkm293-retry-score';retry.type='button';retry.className='mt-2 w-full bg-amber-400 text-slate-900 rounded-xl p-3 font-bold';
+  retry.textContent=job.recovering?'กำลังตรวจสอบ…':'ตรวจสอบและลองบันทึกคะแนนอีกครั้ง';retry.disabled=!!job.recovering;
+  retry.onclick=()=>void mkm293Recover(job,true);next.insertAdjacentElement('beforebegin',retry);
  }
 }
 
@@ -22689,7 +22821,7 @@ function listenForSyncGameUpdates() {
 
     // === [เพิ่มส่วนนี้] ล้างข้อมูลเก่าทิ้งก่อนเริ่มฟังห้องใหม่เสมอ ===
     cachedPlayerData = {}; 
-    mkm291PlayersReady=false; mkm291ScoreJob=null;
+    mkm291PlayersReady=false; mkm293ClearJob();
     cachedGameData = null;
     // ======================================================
 
@@ -22751,6 +22883,7 @@ function listenForSyncGameUpdates() {
 
 function syncDataAndRender() {
     if (!cachedGameData) return;
+    if(mkm291ScoreJob&&!mkm293Active(mkm291ScoreJob))mkm293ClearJob();
     const mkm27Start=window.MKMPerf?.start();
     window.MKMTheme?.applyLiveRoom(cachedGameData);
 
@@ -22769,6 +22902,14 @@ function syncDataAndRender() {
         };
     });
 
+    if(currentMode==='admin'&&cachedGameData.status==='results'&&cachedGameData.scoresCalculated&&Array.isArray(cachedGameData.publicLeaderboard)){
+        for(const p of cachedGameData.publicLeaderboard)if(playersDisplay[p.name]){
+          const local=playersDisplay[p.name];
+          // Only patch from the score snapshot until player listener catches up. Later power edits stay authoritative.
+          if(!local.answers?.some(a=>a.questionIndex===currentIndex)&&p.answers?.some(a=>a.questionIndex===currentIndex))
+            playersDisplay[p.name]={...local,score:p.score,totalPoints:p.totalPoints,pointsLastRound:p.pointsLastRound,answers:p.answers,correctStreak:p.correctStreak,answered:!!p.answers?.some(a=>a.questionIndex===currentIndex)};
+        }
+    }
     // รวมร่างข้อมูล
     const mergedGameData = {
         ...cachedGameData,
@@ -23700,7 +23841,7 @@ if (gameData.gameVariant === 'exam_strict') {
 
     const maxPoints = Math.max(...allPlayersCalculated.map(p => p.totalPoints), -Infinity);
     const maxRawScore = Math.max(...allPlayersCalculated.map(p => p.realScore), -Infinity);
-    const isMarketMode = gameData.isBlackMarketEnabled === true;
+    const isMarketMode = gameData.isBlackMarketEnabled === true || mkm293WagerAllowed(gameData);
 
     // จัดเรียงและคำนวณอันดับ
     const sortedAllPlayers = [...allPlayersCalculated].sort((a, b) => {
@@ -23933,7 +24074,7 @@ function renderStudentAnonymousResultsView(gameData, questionIndexToShow) {
 
     const maxPoints = Math.max(...playersWithScores.map(p => p.totalPoints), -Infinity);
     const maxRawScore = Math.max(...playersWithScores.map(p => p.realScore), -Infinity);
-    const isMarketMode = gameData.isBlackMarketEnabled === true;
+    const isMarketMode = gameData.isBlackMarketEnabled === true || mkm293WagerAllowed(gameData);
 
     const sortedPlayers = [...playersWithScores].sort((a, b) => {
         if (isMarketMode) {
@@ -24125,7 +24266,7 @@ function renderStudentCompetitionResultsView(gameData, questionIndexToShow) {
         return { ...p, realScore: realScore, totalPoints: points, answers: answersToConsider };
     });
 
-    const isMarketMode = gameData.isBlackMarketEnabled === true;
+    const isMarketMode = gameData.isBlackMarketEnabled === true || mkm293WagerAllowed(gameData);
 
     const sortedPlayers = [...playersWithScores].sort((a, b) => {
         if (isMarketMode) {
@@ -24322,12 +24463,18 @@ const isExamMode = (gameData.gameVariant === 'exam_strict');
     const variant = gameData.gameVariant || 'classic';
     const isSecretScoreMode = ['reveal_at_end', 'anonymous_reveal_end', 'competition'].includes(variant);
 
-    if (gameData.isBlackMarketEnabled === true && !isExamMode) {
-        if (isSecretScoreMode) {
-            if (!activePowerup) {
-                 marketAndInventoryHTML = `<div class="flex justify-center my-4"><button id="use-powerup-wagerMultiplier-instant" class="bg-gradient-to-r from-red-500 to-pink-600 text-white shadow-lg border-4 border-white/20 active:scale-95 animate-pulse py-3 px-6 rounded-full font-bold transition-all flex flex-col items-center gap-1"><div class="flex items-center gap-2"><i class="fas fa-rocket"></i> <span>เดิมพันหมดหน้าตัก! (วัดดวง)</span></div><span class="text-[10px] opacity-90 font-normal">(ผิด=โดดตบ 10 ครั้ง!)</span></button></div>`;
+    let wagerButtons = "";
+            if (mkm293WagerAllowed(gameData) && !activePowerup) {
+                 const canWager = Number(playerData.totalPoints)>0;
+                 const wagerBtnClass = canWager ? "bg-yellow-400 text-yellow-900 hover:bg-yellow-500 shadow-md border-b-4 border-yellow-600 active:border-b-0 active:translate-y-1" : "bg-gray-400 text-gray-600 cursor-not-allowed border-b-4 border-gray-500 opacity-70";
+                 const instantWagerBtnClass = canWager ? "bg-gradient-to-r from-red-500 to-pink-600 text-white shadow-md border-b-4 border-red-800 active:border-b-0 active:translate-y-1" : "bg-gray-400 text-gray-200 cursor-not-allowed border-b-4 border-gray-500 opacity-70";
+                 const wagerDisabledAttr = canWager ? "" : "disabled";
+                 
+                 wagerButtons = `<button id="use-powerup-wagerMultiplier" class="${wagerBtnClass} py-1 px-3 rounded-lg font-bold transition-all flex flex-col items-center justify-center min-h-[54px]" ${wagerDisabledAttr}><span class="text-sm flex items-center gap-1">💰 เดิมพันเลือกเอง</span></button><button id="use-powerup-wagerMultiplier-instant" class="${instantWagerBtnClass} py-1 px-3 rounded-lg font-bold transition-all flex flex-col items-center justify-center min-h-[54px]" ${wagerDisabledAttr}><span class="text-sm flex items-center gap-1"><i class="fas fa-rocket"></i> เดิมพันทุ่มหมด</span></button>`;
             }
-        } else {
+    if(isSecretScoreMode)wagerButtons=wagerButtons.replace(/<button id="use-powerup-wagerMultiplier".*?<\/button>/s,'');
+    if (gameData.isBlackMarketEnabled === true && !isExamMode) {
+        if (!isSecretScoreMode) {
             const playerPoints = playerData.totalPoints || 0;
             const playerPowerups = playerData.powerups || {};
              const inventoryButtons = [
@@ -24348,17 +24495,11 @@ const isExamMode = (gameData.gameVariant === 'exam_strict');
 
             let mainActionButtons = `<button id="open-market-btn" class="${marketBtnClass} py-2 px-4 rounded-lg font-semibold text-sm flex items-center min-h-[54px]" ${marketBtnDisabled}><i class="fas fa-store mr-2"></i> ${marketBtnText}</button>`;
 
-            if (!activePowerup) {
-                 const canWager = playerPoints > 0;
-                 const wagerBtnClass = canWager ? "bg-yellow-400 text-yellow-900 hover:bg-yellow-500 shadow-md border-b-4 border-yellow-600 active:border-b-0 active:translate-y-1" : "bg-gray-400 text-gray-600 cursor-not-allowed border-b-4 border-gray-500 opacity-70";
-                 const instantWagerBtnClass = canWager ? "bg-gradient-to-r from-red-500 to-pink-600 text-white shadow-md border-b-4 border-red-800 active:border-b-0 active:translate-y-1" : "bg-gray-400 text-gray-200 cursor-not-allowed border-b-4 border-gray-500 opacity-70";
-                 const wagerDisabledAttr = canWager ? "" : "disabled";
-                 
-                 mainActionButtons += `<button id="use-powerup-wagerMultiplier" class="${wagerBtnClass} py-1 px-3 rounded-lg font-bold transition-all flex flex-col items-center justify-center min-h-[54px]" ${wagerDisabledAttr}><span class="text-sm flex items-center gap-1">💰 เดิมพันเลือกเอง</span></button><button id="use-powerup-wagerMultiplier-instant" class="${instantWagerBtnClass} py-1 px-3 rounded-lg font-bold transition-all flex flex-col items-center justify-center min-h-[54px]" ${wagerDisabledAttr}><span class="text-sm flex items-center gap-1"><i class="fas fa-rocket"></i> เดิมพันทุ่มหมด</span></button>`;
-            }
+            mainActionButtons += wagerButtons;
             marketAndInventoryHTML = `<div class="flex flex-col items-center gap-2 my-4 p-2 bg-black/20 rounded-lg"><div class="flex flex-wrap justify-center items-stretch gap-2 w-full">${mainActionButtons}</div><div class="flex flex-wrap gap-1 items-center justify-center mt-1">${inventoryButtons || ''}</div></div>`;
         }
     }
+    if(!marketAndInventoryHTML&&wagerButtons)marketAndInventoryHTML='<div class="flex flex-wrap justify-center gap-2 my-4 p-2 bg-black/20 rounded-lg">'+wagerButtons+'</div>';
     
     // --- [Status Banners] ---
     let activePowerupHTML = '';
@@ -24467,7 +24608,7 @@ const isExamMode = (gameData.gameVariant === 'exam_strict');
         const qIndex = gameData.currentQuestionIndex;
         const flagName = `powerupUsed_q${qIndex}_p${playerName}`;
         const activePowerup = sessionStorage.getItem(flagName);
-        const isWagerMode = activePowerup === 'wagerMultiplier';
+        const isWagerMode = activePowerup === 'wagerMultiplier' && mkm293WagerAllowed(gameData);
         const playerData = gameData.players[playerName];
 
         if (isWagerMode) {
@@ -24482,10 +24623,11 @@ const isExamMode = (gameData.gameVariant === 'exam_strict');
                 const display = document.getElementById('wager-amount-display');
                 const maxPointsEl = document.getElementById('wager-max-points');
                 const currentPoints = playerData.totalPoints || 0;
-                slider.max = currentPoints; slider.value = currentPoints; display.textContent = currentPoints;
+                slider.max = currentPoints; slider.step = Number.isInteger(currentPoints)?"1":"any"; slider.value = currentPoints; display.textContent = currentPoints;
                 maxPointsEl.textContent = currentPoints;
                 slider.oninput = () => { display.textContent = slider.value; }; 
                 const hiddenInput = document.getElementById('selected-answer-index-hidden-wager');
+                hiddenInput.dataset.roomId=currentLiveGameId;
                 hiddenInput.dataset.answerValue = answerValue;
                 hiddenInput.dataset.question = JSON.stringify(question);
                 hiddenInput.dataset.gameData = JSON.stringify(gameData);
@@ -24562,9 +24704,10 @@ const isExamMode = (gameData.gameVariant === 'exam_strict');
         document.getElementById('use-powerup-fiftyFifty')?.addEventListener('click', (e) => { e.target.disabled = true; handleUsePowerup(currentPlayerOnDevice, 'fiftyFifty', q, gameData, playerData); });
         document.getElementById('use-powerup-secondChance')?.addEventListener('click', (e) => { e.target.disabled = true; handleUsePowerup(currentPlayerOnDevice, 'secondChance', q, gameData, playerData); });
         document.getElementById('use-powerup-revealOptions')?.addEventListener('click', (e) => { e.target.disabled = true; handleUsePowerup(currentPlayerOnDevice, 'revealOptions', q, gameData, playerData); });
-        document.getElementById('use-powerup-wagerMultiplier')?.addEventListener('click', (e) => { e.target.disabled = true; sessionStorage.setItem('instantWager', 'false'); handleUsePowerup(currentPlayerOnDevice, 'wagerMultiplier', q, gameData, playerData); });
+
     }
-    if (gameData.isBlackMarketEnabled === true) {
+    if (mkm293WagerAllowed(gameData)) {
+        document.getElementById('use-powerup-wagerMultiplier')?.addEventListener('click', (e) => { e.target.disabled = true; sessionStorage.setItem('instantWager', 'false'); handleUsePowerup(currentPlayerOnDevice, 'wagerMultiplier', q, gameData, playerData); });
         document.getElementById('use-powerup-wagerMultiplier-instant')?.addEventListener('click', (e) => { e.target.disabled = true; sessionStorage.setItem('instantWager', 'true'); handleUsePowerup(currentPlayerOnDevice, 'wagerMultiplier', q, gameData, playerData); });
     }
 }
@@ -24665,8 +24808,16 @@ function switchPlayerOnDevice(selectedName, gameData) {
     }
 }
 
+const mkm293Submitting=new Set();
 async function handleSyncAnswerSubmit(answerValue, question, gameData, playerName, isConfident, wagerAmount = 0) {
+    if(!currentLiveGameId)return;
+    const submitRoomId=currentLiveGameId;
+    const submitKey=JSON.stringify([submitRoomId,gameData.currentQuestionIndex,playerName]);
+    if(mkm293Submitting.has(submitKey))return;
+    if((gameData.players[playerName]?.answers||[]).some(a=>a.questionIndex===gameData.currentQuestionIndex))return;
+    mkm293Submitting.add(submitKey);
     document.querySelectorAll('.live-answer-btn, #sync-submit-btn').forEach(b => b.disabled = true);
+    try {
 
     const qIndex = gameData.currentQuestionIndex;
     const playerData = gameData.players[playerName] || {}; 
@@ -24677,7 +24828,8 @@ async function handleSyncAnswerSubmit(answerValue, question, gameData, playerNam
     let answerText = answerValue;
 
     // ตรวจคำตอบ (เหมือนเดิม)
-    switch(questionType) {
+    if(question.onetComplex)isCorrect=onetComplexCorrect(answerValue,question);
+    else switch(questionType) {
         case 'true_false':
             const answerIndexTF = parseInt(answerValue); 
             const correctBool = (question.correctAnswer === true || String(question.correctAnswer).toLowerCase() === 'true');
@@ -24710,8 +24862,10 @@ async function handleSyncAnswerSubmit(answerValue, question, gameData, playerNam
     // 2. ตรวจสอบสถานะต่างๆ (Powerups, Wager, etc.)
     // O-NET Mode จะไม่มี Powerups แต่มี Wager/Confidence ได้
     const flagName = `powerupUsed_q${qIndex}_p${playerName}`;
-    const activePowerup = isOnetMode ? null : sessionStorage.getItem(flagName); // O-NET ไม่มี item
-    const isWagerMode = activePowerup === 'wagerMultiplier' || (isOnetMode && parseInt(wagerAmount) > 0); // O-NET เดิมพันได้
+    const localPowerup=sessionStorage.getItem(flagName), betAmount=Number(wagerAmount);
+    const isWagerMode=mkm293WagerAllowed(gameData)&&Number.isFinite(betAmount)&&betAmount>0;
+    if(Number(wagerAmount)!==0&&!isWagerMode)throw new Error('เดิมพันไม่ถูกต้องหรือไม่ได้เปิดใช้');
+    const activePowerup=isWagerMode?'wagerMultiplier':(isOnetMode||localPowerup==='wagerMultiplier'?null:localPowerup);
     
     // Logic ทั่วไป
     const isInsurance = !isOnetMode && activePowerup === 'insurance';
@@ -24724,7 +24878,7 @@ async function handleSyncAnswerSubmit(answerValue, question, gameData, playerNam
 
     // --- คำนวณ Points (ใช้ Logic เดียวกับโหมดปกติ) ---
     if (isWagerMode) {
-        const betAmount = parseInt(wagerAmount, 10) || 0;
+        if(betAmount>Number(playerData.totalPoints||0)+1e-9)throw new Error("P ไม่เพียงพอ กรุณาเลือกจำนวนใหม่");
         // เดิมพัน: ถูกได้เพิ่ม 2 เท่าของเงิน, ผิดเสียเงินเดิมพัน
         pointsForThisQuestion = isCorrect ? (betAmount * 2) : -betAmount;
     
@@ -24751,7 +24905,7 @@ async function handleSyncAnswerSubmit(answerValue, question, gameData, playerNam
     }
 
     // Effect พิเศษ (ปิดใน O-NET)
-    if (!isOnetMode) {
+    if (!isOnetMode && !isWagerMode) {
         if (isFireActive && pointsForThisQuestion > 0) pointsForThisQuestion *= 2; 
         if (isJinxed && !isCorrect && pointsForThisQuestion < 0) pointsForThisQuestion *= 2; 
         if (!isCorrect && isInsurance) pointsForThisQuestion = 0;
@@ -24763,7 +24917,7 @@ async function handleSyncAnswerSubmit(answerValue, question, gameData, playerNam
     // สร้าง Object บันทึก
     const answerRecord = {
         questionIndex: qIndex,
-        questionId: question.id,
+        questionId: question.id??String(qIndex),
         answer: answerValue, 
         answerText: answerText,
         isCorrect: isCorrect,
@@ -24772,7 +24926,7 @@ async function handleSyncAnswerSubmit(answerValue, question, gameData, playerNam
         pointsAwarded: pointsForThisQuestion,
         ...(mkm29Enabled(gameData)?{pzBase:isCorrect?weight*(gameData.isConfidenceScoringEnabled&&isConfident?2:1):0,pzTime:Date.now(),pzWeight:isCorrect?weight:0}:{}),
         powerupUsed: activePowerup,
-        wagerAmount: parseInt(wagerAmount, 10) || 0,
+        wagerAmount: isWagerMode?betAmount:0,
         
         wasJinxed: isJinxed,
         wasForced: isForced,
@@ -24781,7 +24935,7 @@ async function handleSyncAnswerSubmit(answerValue, question, gameData, playerNam
         streakActive: !isOnetMode && (baseStreak >= 3)
     };
 
-    const playerRef = doc(db, `artifacts/${appId}/public/data/syncGames/${currentLiveGameId}/players`, playerName);
+    const playerRef = doc(db, `artifacts/${appId}/public/data/syncGames/${submitRoomId}/players`, playerName);
     const existingAnswers = playerData.answers || [];
     const otherAnswers = existingAnswers.filter(ans => ans.questionIndex !== qIndex);
     const newAnswersArray = [...otherAnswers, answerRecord];
@@ -24807,7 +24961,7 @@ async function handleSyncAnswerSubmit(answerValue, question, gameData, playerNam
         totalPoints: increment(pointsForThisQuestion),
         ...(mkm29Enabled(gameData)?{submittedAt:serverTimestamp()}:{}),
         answered: true,
-        lastAnswerIndex: (questionType === 'multiple_choice' || questionType === 'true_false') ? parseInt(answerValue) : null,
+        lastAnswerIndex: !question.onetComplex&&(questionType === 'multiple_choice' || questionType === 'true_false') ? parseInt(answerValue) : null,
         lastAnswerValue: answerText,
         isJinxed: false, isForcedConfident: false, timeBonusThisQuestion: 0,
         correctStreak: newStreak
@@ -24817,13 +24971,26 @@ async function handleSyncAnswerSubmit(answerValue, question, gameData, playerNam
         sessionStorage.removeItem('onSecondChance');
     }
     
-    try {
-        await updateDoc(playerRef, updatePayload);
+    if(currentLiveGameId!==submitRoomId)throw new Error('ห้องเกมเปลี่ยนแล้ว');
+    if(isWagerMode){
+        const roomRef=doc(db,`artifacts/${appId}/public/data/syncGames`,submitRoomId);
+        await runTransaction(db,async tx=>{
+            const room=(await tx.get(roomRef)).data();
+            const player=(await tx.get(playerRef)).data();
+            if(!room||!player||room.status!=='question'||room.currentQuestionIndex!==qIndex||!mkm293WagerAllowed(room))throw new Error('หมดเวลาส่งคำตอบแล้ว');
+            const answers=player.answers||[];
+            if(answers.some(a=>a.questionIndex===qIndex))return;
+            if(!(Number(player.totalPoints||0)>=betAmount-1e-9))throw new Error('P ไม่พอ กรุณาเลือกจำนวนใหม่');
+            const merged=[...answers,answerRecord];
+            const score=merged.reduce((sum,a)=>sum+(a.isCorrect?(room.shuffledQuiz.questions[a.questionIndex]?getQuestionWeight(room.shuffledQuiz,room.shuffledQuiz.questions[a.questionIndex]):1):0),0);
+            tx.update(playerRef,{...updatePayload,answers:merged,score,totalPoints:Number(player.totalPoints||0)+pointsForThisQuestion,correctStreak:isCorrect?(player.correctStreak||0)+1:0});
+        });
+    }else await updateDoc(playerRef, updatePayload);
     } catch (error) {
         console.error("Error submitting answer:", error);
-        showMessage("ส่งคำตอบไม่สำเร็จ กรุณาลองใหม่");
+        showMessage("ส่งคำตอบไม่สำเร็จ: "+(error?.message||"กรุณาลองใหม่"));
         document.querySelectorAll('.live-answer-btn, #sync-submit-btn').forEach(b => b.disabled = false);
-    }
+    }finally{mkm293Submitting.delete(submitKey);}
 }
 	
 	const allMarketItems = [
@@ -25451,7 +25618,7 @@ async function onetTypeset(el) {
         if(window.MathJax?.typesetPromise) await window.MathJax.typesetPromise([el]);
     } catch(e){console.warn('MathJax:',e);}
 }
-let onetPendingImport = null;
+let onetPendingImport = null, onet293Saving=false;
 function onetResetPreview() {
     onetPendingImport=null;document.getElementById('onet-json-save').disabled=true;document.getElementById('onet-json-preview-area').innerHTML='';document.getElementById('onet-json-feedback').textContent='';
 }
@@ -25463,14 +25630,16 @@ function onetCloseImport(){document.getElementById('onet-json-modal').classList.
 async function onetReadImport() {
     if(currentMode!=='admin')return;onetResetPreview();const feedback=document.getElementById('onet-json-feedback');
     if(onetV3Draft){try{onetV3Pull();}catch(e){feedback.textContent=e.message;return;}}
-    try{const text=document.getElementById('onet-json-text').value;if(text.length>1500000)throw new Error('ไฟล์ใหญ่เกินกำหนด');const result=onetCompile(JSON.parse(text));onetPendingImport=result.quiz;const el=document.getElementById('onet-json-preview-area');el.innerHTML=onetPreviewHTML(result);feedback.textContent='ตรวจสอบโครงสร้างผ่าน • โปรดตรวจทานเฉลยก่อนบันทึก';feedback.className='text-sm text-green-700';document.getElementById('onet-json-save').disabled=!!onetV3Draft&&!document.getElementById('onet-v3-confirm').checked;await onetTypeset(el);}catch(e){feedback.textContent='นำเข้าไม่ได้: '+e.message;feedback.className='text-sm text-red-700 whitespace-pre-wrap';}
+    try{const text=document.getElementById('onet-json-text').value;if(text.length>1500000)throw new Error('ไฟล์ใหญ่เกินกำหนด');const result=onetCompile(JSON.parse(text));onetPendingImport=result.quiz;const el=document.getElementById('onet-json-preview-area');el.innerHTML=onetPreviewHTML(result);feedback.textContent='ตรวจสอบโครงสร้างผ่าน • โปรดตรวจทานเฉลยก่อนบันทึก';feedback.className='text-sm text-green-700';document.getElementById('onet-json-save').disabled=onet293Saving;await onetTypeset(el);}catch(e){feedback.textContent='นำเข้าไม่ได้: '+e.message;feedback.className='text-sm text-red-700 whitespace-pre-wrap';}
 }
 async function onetSaveImport() {
-    if(currentMode!=='admin'||!currentProjectId||!userId||!onetPendingImport)return;
+    if(currentMode!=='admin'||!currentProjectId||!userId||onet293Saving)return;
+    if(onetV3Draft&&!onet293ValidateDraft())return;
+    if(!onetPendingImport)return;
     if(onetPendingImport.formulaGenerated&&fqReviewProject!==currentProjectId){showMessage('โปรเจคเปลี่ยน กรุณาสร้างแบบทดสอบใหม่');return;}
-    if(onetV3Draft&&(!document.getElementById('onet-v3-confirm').checked||currentProjectId!==onetV3Project))return;
+    if(onetV3Draft&&currentProjectId!==onetV3Project)return;
     const btn=document.getElementById('onet-json-save'), feedback=document.getElementById('onet-json-feedback');btn.disabled=true;
-    const projectId=currentProjectId, quiz=JSON.parse(JSON.stringify(onetPendingImport));
+    const projectId=currentProjectId, quiz=JSON.parse(JSON.stringify(onetPendingImport));onet293Saving=true;
     try{
         let id=null;
         for(let i=0;i<100;i++){const candidate=String(Math.floor(1000+Math.random()*9000));if(!(await getDoc(doc(db,`artifacts/${appId}/public/data/quizzes`,candidate))).exists()){id=candidate;break;}}
@@ -25481,19 +25650,19 @@ async function onetSaveImport() {
         document.getElementById('quiz-generation-area').classList.remove('hidden');document.getElementById('loader').classList.add('hidden');
         const area=document.getElementById('generated-quiz-container');area.innerHTML=`<div class="bg-green-100 rounded p-4 text-center"><b>${quiz.formulaGenerated?'สร้างจากสูตรสำเร็จ':'นำเข้าสำเร็จ'} • รหัส ${id}</b><p>${quiz.onetQuestionCount} ข้อ / ${quiz.questions.reduce((sum,q)=>sum+getQuestionWeight(quiz,q),0)} คะแนน</p><div class="flex flex-wrap justify-center gap-2 mt-3"><button id="onet-copy-id" class="bg-green-600 text-white rounded px-3 py-2">คัดลอกรหัส</button><button id="onet-admin-test" class="bg-teal-600 text-white rounded px-3 py-2">ทดลองทำข้อสอบ</button><button id="onet-present" class="bg-indigo-600 text-white rounded px-3 py-2">นำเสนอ</button></div></div>`;
         document.getElementById('onet-copy-id').onclick=()=>copyTextToClipboard(id,'คัดลอกรหัสแล้ว!');document.getElementById('onet-admin-test').onclick=startAdminTest;document.getElementById('onet-present').onclick=()=>startPresentation(currentQuizData);
-    }catch(e){feedback.textContent='บันทึกไม่สำเร็จ: '+e.message;feedback.className='text-sm text-red-700';btn.disabled=false;}
+    }catch(e){feedback.textContent='บันทึกไม่สำเร็จ: '+e.message;feedback.className='text-sm text-red-700';if(onetV3Draft){const status=onetV3El('onet-v3-status');status.textContent=feedback.textContent;status.className='text-sm text-red-700 font-semibold';}btn.disabled=false;}finally{onet293Saving=false;}
 }
 function onetDownloadTemplate(){
     const data={schema:'kru-amorn-quiz-v1',topic:'ตัวอย่างข้อสอบ',durationMinutes:60,passingScore:8,totalScore:19,questions:[{type:'multiple_choice',text:'2 + 2 เท่ากับเท่าไร',options:['1','2','3','4'],answerIndex:3,points:6},{type:'complex_true_false',text:'พิจารณาข้อความ',points:6,statements:[{text:'2 เป็นจำนวนคู่',answer:true},{text:'3 เป็นจำนวนคู่',answer:false}]},{type:'numeric',text:'3 + 4 เท่ากับเท่าไร',answer:'7',points:7}]};
     const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='quiz_import_template.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 // PATCH-ONET-JSON-003: AI extraction routes into the same validated V2 storage/scoring path.
-let onetV3Draft=null, onetV3Project=null;
+let onetV3Draft=null, onetV3Project=null, onet293ReviewTimer=null;
 const onetV3El=id=>document.getElementById(id);
 function onetV3TypeKey(type){return type==='complex_true_false'?'cx':type==='true_false'?'tf':['numeric','short_answer','fill_in_no_choices'].includes(type)?'sa':'mcq';}
 const onetV3Labels={multiple_choice:'ปรนัย',complex_true_false:'เลือกตอบเชิงซ้อน',numeric:'ระบายตัวเลข',true_false:'ถูก/ผิด',short_answer:'พิมพ์ตอบ',fill_in_no_choices:'เติมคำ',fill_in_with_choices:'เติมคำแบบมีตัวเลือก',matching_item:'จับคู่'};
 function onetV3Clear(){
-    onetV3Draft=null;onetV3Project=null;
+    clearTimeout(onet293ReviewTimer);onetV3Draft=null;onetV3Project=null;
     onetV3El('onet-v3-review').classList.add('hidden');
     onetV3El('onet-json-file').classList.remove('hidden');onetV3El('onet-json-text').classList.remove('hidden');
     onetV3El('onet-v3-fields').replaceChildren();onetV3El('onet-v3-confirm').checked=false;
@@ -25513,12 +25682,49 @@ async function onetV3Crop(pdf,region){
     const canvas=document.createElement('canvas'),scale=Math.min(1,1000/Math.max(w,h));canvas.width=Math.max(1,Math.round(w*scale));canvas.height=Math.max(1,Math.round(h*scale));canvas.getContext('2d').drawImage(source,x,y,w,h,0,0,canvas.width,canvas.height);
     const result=canvas.toDataURL('image/jpeg',0.88);if(result.length>350000)throw new Error('รูปใหญ่เกินกำหนด');return result;
 }
+function onet293AnswerOK(q){
+ if(['multiple_choice','fill_in_with_choices','matching_item'].includes(q.type))return Number.isInteger(q.answerIndex)&&q.answerIndex>=0&&q.answerIndex<(q.options||[]).length;
+ if(q.type==='complex_true_false')return (q.statements||[]).length>=2&&q.statements.every(st=>typeof st.answer==='boolean');
+ if(q.type==='true_false')return typeof q.answer==='boolean';
+ if(q.type==='numeric')return /^\d{1,15}$/.test(String(q.answer??'').trim());
+ return typeof q.answer==='string'&&!!q.answer.trim();
+}
+function onet293ApplyAnswer(q,r){
+ if(!r||onet293AnswerOK(q))return;
+ if(['multiple_choice','fill_in_with_choices','matching_item'].includes(q.type)){if(Number.isInteger(r.answerIndex)&&r.answerIndex>=0&&r.answerIndex<(q.options||[]).length)q.answerIndex=r.answerIndex;}
+ else if(q.type==='complex_true_false'){if(Array.isArray(r.statementAnswers)&&r.statementAnswers.length===q.statements?.length)q.statements.forEach((st,i)=>{if(typeof st.answer!=='boolean'&&typeof r.statementAnswers[i]==='boolean')st.answer=r.statementAnswers[i];});}
+ else if(q.type==='true_false'){if(typeof r.answerBoolean==='boolean')q.answer=r.answerBoolean;}
+ else if(typeof r.answerText==='string'&&r.answerText.trim()&&(q.type!=='numeric'||/^\d{1,15}$/.test(r.answerText.trim())))q.answer=r.answerText.trim();
+}
+async function onet293FillAnswers(questions,parts,project,notes){
+ const missing=questions.flatMap((q,index)=>onet293AnswerOK(q)?[]:[{index,type:q.type,text:q.text,sourceNumber:q.sourceNumber,options:q.options,statements:q.statements,table:q.table}]);
+ if(!missing.length)return;
+ const schema={type:'OBJECT',properties:{answers:{type:'ARRAY',items:{type:'OBJECT',properties:{index:{type:'NUMBER'},answerIndex:{type:'NUMBER'},answerText:{type:'STRING'},answerBoolean:{type:'BOOLEAN'},statementAnswers:{type:'ARRAY',items:{type:'BOOLEAN'}},reviewNote:{type:'STRING'}},required:['index']}}},required:['answers']};
+ try{
+  const prompt='เฉลยเฉพาะข้อที่ยังขาดหรือเฉลยไม่ถูกชนิดในรายการ JSON นี้ ตรวจไฟล์ต้นฉบับและคำนวณจริง ห้ามเปลี่ยนโจทย์/ตัวเลือก/ลำดับ/ภาพ/เฉลยเดิมที่มีอยู่ ส่ง index เดิม, answerIndex เริ่ม 0, answerText เป็นข้อความ, answerBoolean เป็น true/false, statementAnswers เป็น boolean ตามลำดับทุกข้อความ ห้ามเดาหากอ่านภาพไม่ได้หรือไม่มีคำตอบในตัวเลือก ให้ระบุ reviewNote และเว้นเฉลย. '+JSON.stringify(missing);
+  const result=await handleApiCall([{text:prompt},...parts],'กำลังค้นหาและคำนวณเฉลยที่ขาด '+missing.length+' ข้อ…',schema,null,false,project,null,false,true);
+  if(currentMode!=='admin'||currentProjectId!==project)throw new Error('โปรเจคเปลี่ยน');
+  const allowed=new Set(missing.map(q=>q.index));
+  for(const r of Array.isArray(result?.answers)?result.answers:[]){if(!Number.isInteger(r?.index)||!allowed.has(r.index))continue;onet293ApplyAnswer(questions[r.index],r);allowed.delete(r.index);if(r.reviewNote)notes.push('ข้อ '+(r.index+1)+': '+r.reviewNote);}
+ }catch(e){notes.push('ไม่สามารถสร้างเฉลยเพิ่มเติม: '+(e?.message||'กรุณาตรวจทานเอง'));}
+ const left=questions.filter(q=>!onet293AnswerOK(q)).length;
+ notes.push('เติมเฉลยเพิ่มเติม '+(missing.length-left)+'/'+missing.length+' ข้อ'+(left?' • ยังขาด '+left+' ข้อ':' • โปรดตรวจความถูกต้อง'));
+}
+async function onet293CropPhoto(part,region){
+ const box=region?.box;
+ if(region?.page!==1||!Array.isArray(box)||box.length!==4||box.some(v=>!Number.isFinite(v)||v<0||v>1000)||box[2]<=box[0]||box[3]<=box[1])throw new Error('พิกัดรูปไม่ถูกต้อง');
+ const img=new Image();img.src='data:'+part.inlineData.mimeType+';base64,'+part.inlineData.data;await img.decode();
+ const x=box[1]*img.naturalWidth/1000,y=box[0]*img.naturalHeight/1000,w=(box[3]-box[1])*img.naturalWidth/1000,h=(box[2]-box[0])*img.naturalHeight/1000;
+ if(w<5||h<5)throw new Error('รูปที่ตัดมีขนาดเล็กเกินไป');
+ const canvas=document.createElement('canvas'),scale=Math.min(1,1000/Math.max(w,h));canvas.width=Math.max(1,Math.round(w*scale));canvas.height=Math.max(1,Math.round(h*scale));canvas.getContext('2d').drawImage(img,x,y,w,h,0,0,canvas.width,canvas.height);
+ const out=canvas.toDataURL('image/jpeg',0.85);if(out.length>350000)throw new Error('รูปใหญ่เกินกำหนด');return out;
+}
 async function onetV3Generate({original,topic='',content='',count=5,parts=[],pdfBase64=null,difficulty='',complexity=''}){
     if(currentMode!=='admin'||!currentProjectId){showMessage('กรุณาเลือกโปรเจคในโหมดผู้ควบคุม');return null;}
     const project=currentProjectId;
-    const instructions=String.raw`ใช้ LaTeX ครอบด้วย $...$ สำหรับสูตรทั้งหมด รักษาขอบเขตเศษส่วน รากซ้อน และเลขชี้กำลังอย่างเคร่งครัด เช่น $\sqrt[3]{\sqrt{4\times 8\times 2^{7}}}$ ไม่เปลี่ยน 2^7 เป็น 128 หรือ 27. ใช้ type complex_true_false สำหรับข้อที่มีหลายข้อความใช่/ไม่ใช่ร่วมกัน เก็บเป็นหนึ่งคำถามและ statements [{text,answer}] ตามลำดับ ห้ามแยก 11.1–11.4 เป็นคำถามหลัก. สำหรับปรนัย options และ answerIndex เริ่มที่ 0; true_false ใช้ answerBoolean; numeric ใช้ answerText เป็นจำนวนเต็มไม่ติดลบ; short_answer ใช้ answerText; matching_item ใช้ options และ answerIndex. ตารางใช้ table เป็นรายการ {cells:[ข้อความแต่ละช่อง]} รวมแถวหัวตาราง. ห้ามใช้ HTML/SVG หรือเดาส่วนที่อ่านไม่ชัด. ถ้าไม่ทราบเฉลยให้เว้นฟิลด์เฉลยและระบุ reviewNote. สำหรับภาพต้นฉบับใน PDF ใช้ imageRegion {page:เลขหน้าเริ่ม 1,box:[ymin,xmin,ymax,xmax]} พิกัดสัดส่วน 0–1000 ของหน้า PDF ที่แนบ ครอบเฉพาะภาพประกอบ ไม่รวมคำถาม/ตัวเลือก. หากอ่านภาพไม่ชัดระบุ reviewNote. ไม่สร้างภาพขึ้นใหม่. ส่ง questionCount ตามจำนวนข้อหลักและ number ตามเลขข้อจริง.`;
+    const instructions=String.raw`ใช้ LaTeX ครอบด้วย $...$ สำหรับสูตรทั้งหมด รักษาขอบเขตเศษส่วน รากซ้อน และเลขชี้กำลังอย่างเคร่งครัด เช่น $\sqrt[3]{\sqrt{4\times 8\times 2^{7}}}$ ไม่เปลี่ยน 2^7 เป็น 128 หรือ 27. ใช้ type complex_true_false สำหรับข้อที่มีหลายข้อความใช่/ไม่ใช่ร่วมกัน เก็บเป็นหนึ่งคำถามและ statements [{text,answer}] ตามลำดับ ห้ามแยก 11.1–11.4 เป็นคำถามหลัก. สำหรับปรนัย options และ answerIndex เริ่มที่ 0; true_false ใช้ answerBoolean; numeric ใช้ answerText เป็นจำนวนเต็มไม่ติดลบ; short_answer ใช้ answerText; matching_item ใช้ options และ answerIndex. ตารางใช้ table เป็นรายการ {cells:[ข้อความแต่ละช่อง]} รวมแถวหัวตาราง. ห้ามใช้ HTML/SVG หรือเดาส่วนที่อ่านไม่ชัด. ถ้าไม่ทราบเฉลยให้เว้นฟิลด์เฉลยและระบุ reviewNote. สำหรับภาพต้นฉบับใน PDF หรือรูปถ่าย (page=1) ใช้ imageRegion {page:เลขหน้าเริ่ม 1,box:[ymin,xmin,ymax,xmax]} พิกัดสัดส่วน 0–1000 ของหน้า PDF ที่แนบ ครอบเฉพาะภาพประกอบ ไม่รวมคำถาม/ตัวเลือก. หากอ่านภาพไม่ชัดระบุ reviewNote. ไม่สร้างภาพขึ้นใหม่. ส่ง questionCount ตามจำนวนข้อหลักและ number ตามเลขข้อจริง.`;
     const prompt=original?`ถอดข้อสอบจากไฟล์แนบตามต้นฉบับทุกข้อและทุกตัวเลือกทุกอักขระ ห้ามเปลี่ยนโจทย์เพื่อให้เฉลยลงตัว ห้ามสลับตัวเลือก ห้ามสร้างเพิ่ม ห้ามนำหน้ากระดาษคำตอบ หัวกระดาษ หรือพื้นที่แสดงวิธีคิดมาเป็นข้อสอบ. ถ้ามีคำชี้แจงร่วมให้รักษาไว้ในโจทย์ที่เกี่ยวข้อง. อ่านจากภาพหน้าเอกสาร ไม่ใช่ลำดับข้อความ PDF เพียงอย่างเดียว. แยกเฉลยจากการถอดโจทย์; คำนวณเมื่อไม่มีเฉลย และแจ้ง reviewNote เมื่อไม่ตรงตัวเลือก. ถ้ามีคะแนนต่อข้อและเวลาสอบจริงให้ถอดด้วย. สำหรับเชิงซ้อน points ต้องเป็นคะแนนรวมทั้งข้อ เช่น 4 ข้อย่อย ข้อย่อยละ 3 ให้ส่ง points=12 ไม่ใช่ 3. แอปจะใช้เกณฑ์ถูกครบทั้งข้อแม้ต้นฉบับให้คะแนนย่อย. ${instructions}`:`สร้างข้อสอบเลือกตอบเชิงซ้อน ${count} ข้อ ทุกข้อมี 4 ข้อความใช่/ไม่ใช่ พร้อมเฉลยแต่ละข้อความ. หัวข้อ ${topic||'จากเนื้อหา'} ระดับ ${difficulty} ความซับซ้อน ${complexity}. เนื้อหา ${content||''}. ไม่สร้างภาพที่ต้องอาศัยรูปใหม่. ${instructions}`;
-    const parsed=await handleApiCall([{text:prompt},...parts],original?'กำลังถอดข้อสอบต้นฉบับและจำแนกข้อเชิงซ้อน...':'กำลังสร้างข้อสอบเชิงซ้อน...',onetV3Schema(),null,false,project);
+    const parsed=await handleApiCall([{text:prompt},...parts],original?'กำลังถอดข้อสอบต้นฉบับและจำแนกข้อเชิงซ้อน...':'กำลังสร้างข้อสอบเชิงซ้อน...',onetV3Schema(),null,false,project,null,false,true);
     if(!parsed||!Array.isArray(parsed.questions)||!parsed.questions.length)throw new Error('AI ไม่ส่งรายการข้อสอบกลับมา');
     if(currentMode!=='admin'||currentProjectId!==project)throw new Error('โปรเจคเปลี่ยนระหว่างสร้าง กรุณาสร้างใหม่');
     const notes=Array.isArray(parsed.notes)?parsed.notes.map(String):[];
@@ -25537,10 +25743,12 @@ async function onetV3Generate({original,topic='',content='',count=5,parts=[],pdf
         if(['multiple_choice','fill_in_with_choices','matching_item'].includes(type)){item.options=Array.isArray(q.options)?q.options:[];item.answerIndex=Number.isInteger(q.answerIndex)?q.answerIndex:null;}
         else if(type==='complex_true_false'){item.statements=Array.isArray(q.statements)?q.statements.map(st=>({text:st.text||'',answer:typeof st.answer==='boolean'?st.answer:null})):[];}
         else if(type==='true_false')item.answer=typeof q.answerBoolean==='boolean'?q.answerBoolean:null;
-        else item.answer=typeof q.answerText==='string'?q.answerText:'';
-        if(q.imageRegion){try{if(!pdf)throw new Error('ไม่มี PDF สำหรับตัดภาพ');item.image=await onetV3Crop(pdf,q.imageRegion);}catch(e){item.imageMissing=true;notes.push('ข้อ '+number+': '+e.message+' กรุณาแนบรูปต้นฉบับเอง');}}
+        else item.answer=typeof q.answerText==='string'?q.answerText:(typeof q.answerText==='number'&&Number.isFinite(q.answerText)?String(q.answerText):'');
+        if(q.imageRegion){try{if(pdf)item.image=await onetV3Crop(pdf,q.imageRegion);else{const photo=parts.find(p=>p.inlineData?.mimeType?.startsWith('image/'));if(!photo)throw new Error('ไม่มีไฟล์ภาพสำหรับตัดภาพ');item.image=await onet293CropPhoto(photo,q.imageRegion);}}catch(e){item.imageMissing=true;notes.push('ข้อ '+number+': '+e.message+' กรุณาแนบรูปต้นฉบับเอง');}}
         questions.push(item);
     }}finally{if(pdf)await pdf.destroy();}
+    await onet293FillAnswers(questions,parts,project,notes);
+    if(currentMode!=='admin'||currentProjectId!==project)throw new Error('โปรเจคเปลี่ยนระหว่างสร้าง กรุณาสร้างใหม่');
     const totals={mcq:0,sa:0,tf:0,cx:0};questions.forEach(q=>totals[onetV3TypeKey(q.type)]++);
     const m3=totals.mcq===10&&totals.sa===4&&totals.cx===1&&!totals.tf,p6=totals.mcq===11&&totals.sa===4&&!totals.cx&&!totals.tf;
     const defaults=m3?{mcq:6,sa:7,tf:1,cx:12}:p6?{mcq:6,sa:7.125,tf:1,cx:12}:{mcq:1,sa:1,tf:1,cx:12};
@@ -25561,13 +25769,23 @@ function onetV3Start(data,weights,notes,title){
     onetV3Draft=data;onetV3Project=currentProjectId;
     onetV3El('onet-v3-review').classList.remove('hidden');onetV3El('onet-json-file').classList.add('hidden');onetV3El('onet-json-text').classList.add('hidden');
     onetV3El('onet-v3-review-title').textContent=title;
-    onetV3El('onet-v3-notes').textContent=notes.join('\n')||'ไม่พบคำเตือนจาก AI (ยังต้องตรวจทานต้นฉบับและเฉลยด้วยตนเอง)';
+    onetV3El('onet-v3-notes').textContent=notes.join('\n')||'โปรดตรวจทานเฉลยที่ AI เสนอเทียบกับต้นฉบับ';
     Object.entries(weights).forEach(([k,v])=>onetV3El('onet-v3-'+k).value=v);
     onetV3El('onet-v3-duration').value=data.durationMinutes;onetV3El('onet-v3-passing').value=data.passingScore;
-    onetV3RenderFields();onetV3Invalidate();
+    onetV3RenderFields();onetV3Invalidate();onet293ValidateDraft();
 }
+function onet293ValidateDraft(){
+ if(!onetV3Draft)return false;clearTimeout(onet293ReviewTimer);
+ const feedback=onetV3El("onet-v3-status"),save=onetV3El("onet-json-save");
+ const missing=onetV3Draft.questions.flatMap((q,i)=>onet293AnswerOK(q)?[]:[i+1]);
+ const prefix="มีเฉลย "+(onetV3Draft.questions.length-missing.length)+"/"+onetV3Draft.questions.length+" ข้อ";
+ onetV3El("onet-v3-fields").querySelectorAll("details[data-onet293]").forEach((box,i)=>{const q=onetV3Draft.questions[i];if(!q)return;const ok=onet293AnswerOK(q),h=box.querySelector("summary");h.textContent="ข้อ "+(i+1)+" ("+(q.sourceNumber||i+1)+") • "+(onetV3Labels[q.type]||q.type)+" • "+(ok?onet293AnswerLabel(q):"⚠ ยังขาดเฉลย");h.classList.toggle("text-red-700",!ok);});
+ try{if(missing.length)throw new Error("กรุณาตรวจเฉลยข้อ "+missing.join(", "));onetV3Pull();onetPendingImport=onetCompile(JSON.parse(onetV3El("onet-json-text").value)).quiz;feedback.textContent=prefix+" • พร้อมบันทึก (ตรวจความถูกต้องก่อนใช้)";feedback.className="text-sm font-semibold text-green-700";save.disabled=onet293Saving;return true;}
+ catch(e){onetPendingImport=null;save.disabled=true;feedback.textContent=prefix+" • "+e.message;feedback.className="text-sm font-semibold text-red-700";return false;}
+}
+function onet293AnswerLabel(q){if(["multiple_choice","fill_in_with_choices","matching_item"].includes(q.type))return "เฉลย "+(q.answerIndex+1)+": "+String(q.options[q.answerIndex]).slice(0,45);if(q.type==="complex_true_false")return "เฉลย "+q.statements.map(st=>st.answer?"ใช่":"ไม่ใช่").join(" / ");return "เฉลย "+String(q.type==="true_false"?(q.answer?"ใช่":"ไม่ใช่"):q.answer).slice(0,45);}
 function onetV3Invalidate(){
-    if(!onetV3Draft)return;onetV3El('onet-v3-confirm').checked=false;onetResetPreview();
+    if(!onetV3Draft)return;onetResetPreview();clearTimeout(onet293ReviewTimer);onet293ReviewTimer=setTimeout(onet293ValidateDraft,180);
     const counts=onetV5Counts(onetV3Draft.questions,null,true);
     for(const k of Object.keys(counts))onetV3El('onet-v3-'+k).closest('label').classList.toggle('hidden',!counts[k]);
     onetV5PresetVisibility(counts,onetV3El('onet-v3-p6'),onetV3El('onet-v3-m3'));
@@ -25583,7 +25801,7 @@ function onetV3RenderFields(){
     function bool(parent,label,value,cb){const w=document.createElement('label');w.className='block text-xs';w.textContent=label;const select=document.createElement('select');select.className='border rounded p-1 ml-2';for(const [v,t] of [['','ยังไม่ทราบ'],['true','ใช่'],['false','ไม่ใช่']]){const op=document.createElement('option');op.value=v;op.textContent=t;select.append(op);}select.value=typeof value==='boolean'?String(value):'';select.onchange=()=>{cb(select.value===''?null:select.value==='true');onetV3Invalidate();};w.append(select);parent.append(w);}
     field(root,'ชื่อแบบทดสอบ',onetV3Draft.topic,v=>onetV3Draft.topic=v,'input');
     onetV3Draft.questions.forEach((q,i)=>{
-        const box=document.createElement('details');box.className='border rounded bg-white p-2';const heading=document.createElement('summary');heading.className='cursor-pointer font-semibold text-sm';heading.textContent=`ข้อ ${i+1} (${q.sourceNumber||i+1}) • ${onetV3Labels[q.type]||q.type}`;box.append(heading);
+        const box=document.createElement('details');box.dataset.onet293='1';box.open=!onet293AnswerOK(q)||!!q.imageMissing;box.className='border rounded bg-white p-2';const heading=document.createElement('summary');heading.className='cursor-pointer font-semibold text-sm';heading.textContent=`ข้อ ${i+1} (${q.sourceNumber||i+1}) • ${onetV3Labels[q.type]||q.type}`;box.append(heading);
         const body=document.createElement('div');body.className='space-y-2 mt-2';box.append(body);root.append(box);
         const type=document.createElement('select');type.className='border rounded p-1 text-sm';for(const [v,t] of Object.entries(onetV3Labels)){const opt=document.createElement('option');opt.value=v;opt.textContent=t;type.append(opt);}type.value=q.type;type.onchange=()=>{q.type=type.value;if(q.type==='complex_true_false'&&!q.statements?.length)q.statements=[{text:'',answer:null},{text:'',answer:null}];onetV3RenderFields();onetV3Invalidate();};body.append(type);
         field(body,'โจทย์ (LaTeX ใส่ $...$)',q.text,v=>q.text=v);
@@ -25607,7 +25825,7 @@ function onetV3Pull(){
     if(!onetV3Draft)return;if(currentProjectId!==onetV3Project)throw new Error('โปรเจคเปลี่ยน กรุณาเปิดหน้าตรวจทานใหม่');
     const weights={};for(const k of ['mcq','sa','tf','cx']){const v=Number(onetV3El('onet-v3-'+k).value);if(!Number.isFinite(v)||v<=0||v>100)throw new Error('คะแนนต่อประเภทต้องมากกว่า 0 และไม่เกิน 100');weights[k]=v;}
     const data=JSON.parse(JSON.stringify(onetV3Draft));data.durationMinutes=Number(onetV3El('onet-v3-duration').value);data.passingScore=Number(onetV3El('onet-v3-passing').value);
-    data.questions.forEach((q,i)=>{if(q.imageMissing)throw new Error('ข้อ '+(i+1)+': ต้องตรวจสอบภาพต้นฉบับ');q.points=weights[onetV3TypeKey(q.type)];delete q.sourceNumber;});data.totalScore=data.questions.reduce((sum,q)=>sum+q.points,0);
+    data.questions.forEach((q,i)=>{if(q.imageMissing)throw new Error('ข้อ '+(i+1)+': ต้องตรวจสอบภาพต้นฉบับ');q.points=weights[onetV3TypeKey(q.type)];delete q.sourceNumber; q.text=mkm275RepairMathText(q.text);if(q.options)q.options=q.options.map(v=>mkm275RepairMathText(v,true));if(typeof q.answer==='string')q.answer=mkm275RepairMathText(q.answer,q.type!=='numeric');if(q.statements)q.statements.forEach(st=>{st.text=mkm275RepairMathText(st.text);});});data.totalScore=data.questions.reduce((sum,q)=>sum+q.points,0);
     onetV3El('onet-json-text').value=JSON.stringify(data);
 }
 function onetV3Decode(v){const el=document.createElement('textarea');el.innerHTML=String(v??'');return el.value;}
@@ -25627,7 +25845,7 @@ function onetV3EditCopy(quiz){
 }
 for(const k of ['mcq','sa','tf','cx','duration','passing'])onetV3El('onet-v3-'+k).addEventListener('input',onetV3Invalidate);
 for(const [id,weights] of [['p6',{mcq:6,sa:7.125}],['m3',{mcq:6,sa:7,cx:12}]])onetV3El('onet-v3-'+id).addEventListener('click',()=>{for(const [k,v] of Object.entries(weights))onetV3El('onet-v3-'+k).value=v;onetV3Invalidate();});
-onetV3El('onet-v3-confirm').addEventListener('change',()=>{onetV3El('onet-json-save').disabled=!onetPendingImport||!onetV3El('onet-v3-confirm').checked;});
+// V29.3: complete draft is immediately saveable; optional preview remains.
 
 document.getElementById('onet-json-open-btn')?.addEventListener('click',onetOpenImport);
 document.getElementById('onet-json-close')?.addEventListener('click',onetCloseImport);
@@ -28257,6 +28475,7 @@ function mkm22BossSettings(){
  const boss=document.querySelector('input[name="syncVariant"]:checked')?.value==='boss_battle';
  const panel=document.getElementById('mkm22-boss-settings');if(panel)panel.hidden=!boss;
  const market=document.getElementById('enable-black-market-checkbox'),card=['card','card_live'].includes(document.querySelector('input[name="syncInputMode"]:checked')?.value);if(market)market.disabled=boss||card;
+ const wager=document.getElementById('enable-wager-checkbox');if(wager)wager.disabled=boss||card||document.querySelector('input[name="syncVariant"]:checked')?.value==='exam_strict';
  const pz=document.getElementById('pz-sync-options'),variant=document.querySelector('input[name="syncVariant"]:checked')?.value;if(pz)pz.querySelectorAll('input,select').forEach(el=>el.disabled=boss||card||['exam_strict','competition','reveal_at_end','anonymous_reveal_end'].includes(variant)||document.getElementById('sync-show-avatars')?.checked===false);
 }
 function mkm22Bind(){
@@ -28516,18 +28735,18 @@ async function mkm28PrepareAdmin(){
 }
 
 
-let mkm28GameModule,mkm28GameJob;function mkm28LoadGameModes(){if(mkm28GameModule)return Promise.resolve(mkm28GameModule);if(!mkm28GameJob)mkm28GameJob=import('./modules/game-modes.js?v=29.2').then(m=>mkm28GameModule=m).catch(e=>{mkm28GameJob=null;throw e;});return mkm28GameJob;}
+let mkm28GameModule,mkm28GameJob;function mkm28LoadGameModes(){if(mkm28GameModule)return Promise.resolve(mkm28GameModule);if(!mkm28GameJob)mkm28GameJob=import('./modules/game-modes.js?v=29.3').then(m=>mkm28GameModule=m).catch(e=>{mkm28GameJob=null;throw e;});return mkm28GameJob;}
 // V29 Power Zone integration — loaded only in a configured room.
 let mkm29Module=null,mkm29Job=null,mkm29RenderToken=0;
 function mkm29LoadPower(){
  if(mkm29Module)return Promise.resolve(mkm29Module);
- if(!mkm29Job)mkm29Job=import('./modules/power-zone.js?v=29.2').then(m=>mkm29Module=m).catch(e=>{mkm29Job=null;throw e;});
+ if(!mkm29Job)mkm29Job=import('./modules/power-zone.js?v=29.3').then(m=>mkm29Module=m).catch(e=>{mkm29Job=null;throw e;});
  return mkm29Job;
 }
 function mkm29Enabled(g){return !!(g?.pzConfig?.power||g?.pzConfig?.market);}
 function mkm29Settings(prefix){
  const market=prefix==='pz-sync'?'':'<label style="display:block"><input type="checkbox" id="'+prefix+'-market" checked> เปิดตลาดมืดระหว่างตอบคำถาม</label>';
- return '<fieldset style="padding:12px;border:1px solid #a7bed3;border-radius:12px;margin:12px 0;color:#234056;background:#edf7fc"><legend class="font-bold">⚡ Power Zone V29.2</legend><label style="display:block"><input type="checkbox" id="'+prefix+'-power" checked> เปิดสิทธิ์พิเศษช่วงเฉลย</label><select id="'+prefix+'-mode" style="max-width:100%;padding:7px;margin:6px 0;border:1px solid #9db9d0;border-radius:8px"><option value="hybrid" selected>2+1 สิทธิ์พลิกเกม (แนะนำ)</option><option value="total">Top 3 คะแนนสะสม</option><option value="points">Top 3 P ประจำข้อ</option><option value="speed">3 คนตอบถูกเร็วที่สุด</option><option value="category">ผู้ชนะ 3 ประเภท</option></select>'+market+'<small>15 วินาทีเฉพาะ Power Zone • ปิดพลังตัวละครในโหมดบัตร, Boss, สอบจริง, แข่งขันแบบซ่อนคะแนน, เฉลยทีเดียว หรือปิดตัวละคร</small></fieldset>';
+ return '<fieldset style="padding:12px;border:1px solid #a7bed3;border-radius:12px;margin:12px 0;color:#234056;background:#edf7fc"><legend class="font-bold">⚡ Power Zone V29.3</legend><label style="display:block"><input type="checkbox" id="'+prefix+'-power" checked> เปิดสิทธิ์พิเศษช่วงเฉลย</label><select id="'+prefix+'-mode" style="max-width:100%;padding:7px;margin:6px 0;border:1px solid #9db9d0;border-radius:8px"><option value="hybrid" selected>2+1 สิทธิ์พลิกเกม (แนะนำ)</option><option value="total">Top 3 คะแนนสะสม</option><option value="points">Top 3 P ประจำข้อ</option><option value="speed">3 คนตอบถูกเร็วที่สุด</option><option value="category">ผู้ชนะ 3 ประเภท</option></select>'+market+'<small>15 วินาทีเฉพาะ Power Zone • ปิดพลังตัวละครในโหมดบัตร, Boss, สอบจริง, แข่งขันแบบซ่อนคะแนน, เฉลยทีเดียว หรือปิดตัวละคร</small></fieldset>';
 }
 function mkm29Config(prefix,allowed=true){return {power:allowed&&document.getElementById(prefix+'-power')?.checked!==false,market:allowed&&document.getElementById(prefix==='pz-sync'?'enable-black-market-checkbox':prefix+'-market')?.checked!==false,mode:document.getElementById(prefix+'-mode')?.value||'hybrid',marketPhase:'question',disabledReason:allowed?'':'รูปแบบเกมนี้ไม่รองรับพลังตัวละคร'};}
 function mkm29RoomPath(id,live){return live?srPath(id):'artifacts/'+appId+'/public/data/syncGames/'+id;}
@@ -28588,6 +28807,7 @@ function mkm29Render(g,live,role,ids,id){
  const token=++mkm29RenderToken,root=liveGameView.querySelector('.sync19-game,.sr-game');
  if(g.status!=='question')document.getElementById('black-market-modal')?.classList.add('hidden');
  const summary=g.status===(live?'summary':'results'),question=g.status==='question'&&role==='student'&&mkm29QuestionMarket(g);
+ if(summary&&!live&&role==='admin'&&!g.cardMode&&!g.scoresCalculated){mkm29Module?.unmount();return;}
  if(!root||(!summary&&!question)){mkm29Module?.unmount();if(root)root.querySelectorAll('.pz-panel,.pz-status,.pz-stolen,.pz-question-market').forEach(e=>e.remove());return;}
  if(question){
   void mkm29LoadPower().then(mod=>{if(token!==mkm29RenderToken||!root.isConnected)return;const c=mkm29QuestionContext(mod,g,root,live,ids,id);if(!c){mod.unmount();return;}mod.mountQuestion(c,!!root.querySelector('#open-market-btn'));}).catch(e=>{if(token===mkm29RenderToken&&root.isConnected)mkm29Status(root,'โหลดไอเทมตลาดมืดไม่สำเร็จ',()=>mkm29Render(g,live,role,ids,id));});return;
