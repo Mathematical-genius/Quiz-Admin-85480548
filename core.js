@@ -4898,9 +4898,7 @@ function mkm25ConnectTheme(uid) {
         const ref = doc(db, `artifacts/${appId}/public/data/appSettings/theme`);
         window.MKMTheme.connectCloud({
             subscribe: (receive, fail) => onSnapshot(ref, {includeMetadataChanges:true}, snap => {
-                const payload={exists:snap.exists(), data:snap.exists()?snap.data():null, fromCache:snap.metadata.fromCache, hasPendingWrites:snap.metadata.hasPendingWrites};
-                mkm29KahootReceive(payload);receive(payload);
-                const kb=document.getElementById("mkm29-kahoot-switch");if(kb)kb.onchange=async()=>{if(currentMode!=="admin"||auth?.currentUser?.uid!==uid){kb.checked=false;return;}kb.disabled=true;const previous=!kb.checked;try{await setDoc(ref,{showKahootJoin:kb.checked},{merge:true});}catch(e){kb.checked=previous;showMessage("บันทึกการตั้งค่า Kahoot ไม่สำเร็จ: "+e.message);}finally{kb.disabled=false;}};
+                receive({exists:snap.exists(), data:snap.exists()?snap.data():null, fromCache:snap.metadata.fromCache, hasPendingWrites:snap.metadata.hasPendingWrites});
             }, fail),
             save: (config) => mkm25SaveGlobalTheme(ref, uid, config)
         });
@@ -9021,7 +9019,7 @@ function renderGlobalActivityList(filterText = '') {
 // --- วางทับฟังก์ชัน showView เดิมทั้งหมดด้วยโค้ดนี้ ---
 function showView(view) {
     mkm271ClosePopup(false);
-    if(view!=='live-game'){mkm27StopGameObserver();if(!liveGameView.classList.contains('hidden')){srClear();unsubscribeLiveGameListener?.();unsubscribeLiveGameListener=null;unsubscribePlayersCollectionListener?.();unsubscribePlayersCollectionListener=null;unsubscribePlayerDocListener?.();unsubscribePlayerDocListener=null;mkm29Module?.closeDialog();}}
+    if(view!=='live-game')mkm27StopGameObserver();
     window.MKMTheme?.setView(view,currentMode);
     // --- 1. ซ่อน View หลักทั้งหมดก่อน ---
     adminView.classList.add('hidden');
@@ -13342,8 +13340,6 @@ const variantCheck = gameData.gameVariant || 'classic';
         if (nextSyncBtn) {
             nextSyncBtn.onclick = async () => {
                 const gameRef = doc(db, `artifacts/${appId}/public/data/syncGames`, currentLiveGameId);
-                if(!isRevealAtEndMode&&!gameData.cardMode&&!gameData.scoresCalculated)return;
-                if(mkm29Enabled(gameData)){if(!mkm29CanAdvance(gameData))return;nextSyncBtn.disabled=true;try{await runTransaction(db,async tx=>{const fresh=(await tx.get(gameRef)).data();if(fresh?.status!=="results"||fresh.currentQuestionIndex!==gameData.currentQuestionIndex||!mkm29CanAdvance(fresh))throw Error("ยังไม่ครบเวลา หรือข้อเปลี่ยนแล้ว");const next=fresh.currentQuestionIndex+1;tx.update(gameRef,next<fresh.shuffledQuiz.questions.length?{status:"question",currentQuestionIndex:next,questionDisplayedAt:serverTimestamp(),scoresCalculated:false}:{status:"podium",pz:null,pzOpenedAt:null});});}catch(e){showMessage(e.message);nextSyncBtn.disabled=false;}return;}
                 const nextIndex = gameData.currentQuestionIndex + 1;
                 const totalQ = gameData.shuffledQuiz.questions.length;
 
@@ -13378,7 +13374,7 @@ const variantCheck = gameData.gameVariant || 'classic';
         if (endBtn) {
             endBtn.onclick = () => {
                 showConfirmation( 'คุณแน่ใจหรือไม่ว่าต้องการจบเกมนี้ก่อนเวลาอันควร?', async () => {
-                    await updateDoc(doc(db, `artifacts/${appId}/public/data/syncGames`, currentLiveGameId), { status: 'podium', pz:null, pzOpenedAt:null });
+                    await updateDoc(doc(db, `artifacts/${appId}/public/data/syncGames`, currentLiveGameId), { status: 'podium' });
                 });
             };
         }
@@ -17351,8 +17347,7 @@ function showGameStartConfirmationModal(quizId, mode, topic) {
     const cardLiveHint=document.getElementById('card-live-hint');if(cardLiveHint)cardLiveHint.hidden=true;
     // --- จัดการการแสดงผล UI ตามโหมด ---
     const syncVariantSelector = document.getElementById('sync-variant-selector');
-    const syncBlackMarketSettings = document.getElementById('black-market-settings-container');
-    if(syncBlackMarketSettings){let host=syncBlackMarketSettings.querySelector('#pz-sync-options');if(!host){host=document.createElement('div');host.id='pz-sync-options';syncBlackMarketSettings.append(host);}host.innerHTML=mkm29Settings('pz-sync');} 
+    const syncBlackMarketSettings = document.getElementById('black-market-settings-container'); 
     
     // (ลบตัวแปร onetModeContainer ออก)
     
@@ -17893,7 +17888,7 @@ async function renderQuizzes() {
             <button data-quiz-id="${quiz.id}" data-mode="sync" class="start-game-btn bg-indigo-600 text-white hover:bg-indigo-700 text-xs font-semibold py-1 px-3 rounded-md flex items-center gap-1 shadow-sm">
                 <i class="fas fa-bolt"></i> Sync Mode
             </button>
-            <button data-quiz-id="${quiz.id}" class="start-live-race-btn bg-violet-700 text-white hover:bg-violet-800 text-xs font-semibold py-1 px-3 rounded-md flex items-center gap-1 shadow-sm"><i class="fas fa-gamepad"></i> เกมสด</button>
+            <button data-quiz-id="${quiz.id}" data-mode="boss" class="start-game-btn bg-violet-700 text-white hover:bg-violet-800 text-xs font-semibold py-1 px-3 rounded-md flex items-center gap-1 shadow-sm">🐉 Boss Battle</button>
         `;
 
         // ==========================================================
@@ -17949,7 +17944,7 @@ async function renderQuizzes() {
                             ${pairingButtonHtml}
                             <button data-quiz-id="${quiz.id}" class="start-presentation-list-btn text-indigo-800 bg-indigo-100 hover:bg-indigo-200 text-xs font-semibold py-1 px-3 rounded-md flex items-center gap-1"><i class="fas fa-chalkboard-teacher"></i> นำเสนอ</button>
                             <button data-quiz-id="${quiz.id}" class="admin-try-quiz-list-btn text-teal-800 bg-teal-100 hover:bg-teal-200 text-xs font-semibold py-1 px-3 rounded-md flex items-center gap-1"><i class="fas fa-vial"></i> ทดลอง</button>
-                            
+                            <button data-quiz-id="${quiz.id}" class="start-live-race-btn text-orange-800 bg-orange-100 hover:bg-orange-200 text-xs font-semibold py-1 px-3 rounded-md flex items-center gap-1"><i class="fas fa-flag-checkered"></i> แข่งขันสด</button>
                             
                             <button data-quiz-id="${quiz.id}" class="export-pdf-list-btn text-red-800 bg-red-100 hover:bg-red-200 text-xs font-semibold py-1 px-3 rounded-md flex items-center gap-1"><i class="fas fa-file-pdf"></i> Export PDF</button>
                             <button data-quiz-id="${quiz.id}" data-topic="${quiz.topic}" class="delete-quiz-btn text-red-500 hover:text-red-700 text-sm py-1 px-3 rounded-md flex items-center gap-1"><i class="fas fa-trash-alt"></i> ลบ</button>
@@ -22418,7 +22413,6 @@ async function callAnalysisApi(prompt, schema, options = {}) {
 async function handleStartSyncMode(quizId, shouldSave = false, variant = 'classic', cardMode = false, cardLiveMode = false, speedRaceSettings = null) {
     const themeOptions=speedRaceSettings?.themeOptions || window.MKMTheme?.getConfig('mkm24-sync') || {mkmTheme:'winter',mkmSnow:true};
     const bossMode=variant==='boss_battle'&&!speedRaceSettings;
-    const pzConfig=mkm29Config('pz-sync',!bossMode&&!cardMode&&!speedRaceSettings&&!['exam_strict','competition','reveal_at_end','anonymous_reveal_end'].includes(variant)&&(variant!=='anonymous'||document.getElementById('anon-show-answer-toggle')?.checked)&&document.getElementById('sync-show-avatars')?.checked!==false);
     const bossTargetPercent=mkm22BossTarget({bossTargetPercent:document.getElementById('mkm22-boss-target')?.value});
     if(bossMode)variant='classic';
     const quiz = speedRaceSettings?.quiz || allQuizzes.find(q => q.id === quizId) || allQuizzesGlobal.find(q => q.id === quizId);
@@ -22470,7 +22464,6 @@ async function handleStartSyncMode(quizId, shouldSave = false, variant = 'classi
     try {
         const syncGameRef = await addDoc(collection(db, `artifacts/${appId}/public/data/syncGames`), {
             quizId: quiz.id,
-            pzConfig,
             ...themeOptions,
             ...(speedRaceSettings?{speedRace:true,racePoints:speedRaceSettings.points,hostUid:srUid()}:{}),
             pin: gamePin,
@@ -22518,142 +22511,6 @@ async function handleStartSyncMode(quizId, shouldSave = false, variant = 'classi
     }
 }
 
-// V29.1: score each Sync round exactly once in a transaction. All reads precede writes.
-function mkm291ScoreSync(g){
- const roomId=currentLiveGameId,currentIndex=g.currentQuestionIndex,key=roomId+':'+currentIndex;
- if(!mkm291PlayersReady||g.scoresCalculated||g.status!=='results'||g.cardMode)return;
- if(mkm291ScoreJob?.key===key)return mkm291ScoreJob.promise;
- const job={key,error:null};mkm291ScoreJob=job;
- const playerIds=Object.keys(cachedPlayerData);
- job.promise=(async()=>{
-  try{
-   let pzAvailable=true;
-   if(mkm29Enabled(g))try{await mkm29LoadPower();}catch(e){pzAvailable=false;console.warn('Power Zone unavailable',e);}
-   const gameRef=doc(db,`artifacts/${appId}/public/data/syncGames`,roomId);
-   await runTransaction(db,async tx=>{
-    const fresh=(await tx.get(gameRef)).data();
-    if(!fresh||fresh.status!=='results'||fresh.currentQuestionIndex!==currentIndex||fresh.scoresCalculated)return;
-    const refs=playerIds.map(id=>doc(db,`artifacts/${appId}/public/data/syncGames/${roomId}/players`,id));
-    const snaps=await Promise.all(refs.map(ref=>tx.get(ref)));
-    const playersToCalculate=Object.fromEntries(snaps.flatMap((snap,k)=>snap.exists()?[[playerIds[k],snap.data()]]:[]));
-    const totalQuestions=fresh.shuffledQuiz.questions.length;
-                            // --- 2. ระบบคำนวณกองกลาง (The Pot System) ---
-                            let potFromLosers = 0;
-                            const wagerWinners = []; 
-
-                            Object.entries(playersToCalculate).forEach(([pid, player]) => {
-                                if (player.status !== 'inactive') {
-                                    const currentAns = (player.answers || []).find(a => a.questionIndex === currentIndex);
-                                    
-                                    if (currentAns && currentAns.powerupUsed === 'wagerMultiplier') {
-                                        const wager = currentAns.wagerAmount || 0;
-                                        if (currentAns.isCorrect) {
-                                            wagerWinners.push(pid); 
-                                        } else {
-                                            potFromLosers += wager; 
-                                        }
-                                    }
-                                }
-                            });
-
-                            const previousPot = fresh.centralPot || 0;
-                            const totalPotToDistribute = previousPot + potFromLosers;
-                            
-                            let sharePerWinner = 0;
-                            let newRemainder = totalPotToDistribute;
-
-                            if (wagerWinners.length > 0 && totalPotToDistribute > 0) {
-                                sharePerWinner = Math.floor(totalPotToDistribute / wagerWinners.length);
-                                newRemainder = totalPotToDistribute % wagerWinners.length;
-                            }
-
-                            const newPublicLeaderboard = []; 
-
-                            // 3. อัปเดตข้อมูลผู้เล่นแต่ละคน
-                            Object.values(playersToCalculate).forEach(player => {
-                                if (player.status !== 'inactive') {
-                                    const playerName = player.name;
-                                    const playerRef = doc(db, `artifacts/${appId}/public/data/syncGames/${roomId}/players`, playerName);
-                                    
-                                    // หาคำตอบของรอบนี้
-                                    const currentAns = (player.answers || []).find(a => a.questionIndex === currentIndex);
-                                    
-                                    let pointsToAdd = 0;
-                                    let updatedAnswers = player.answers || [];
-                                    // ▼▼▼ [แก้ไขจุดนี้] ถ้าไม่มีคำตอบ (หมดเวลา) ให้รีเซ็ต Streak ▼▼▼
-                                    let newStreak = player.correctStreak || 0;
-                                    if (!currentAns) {
-                                        newStreak = 0; // ไม่ตอบ = Streak หลุด
-                                    }
-                                    // ▲▲▲
-                                    
-                                    if (wagerWinners.includes(playerName) && sharePerWinner > 0) {
-                                        pointsToAdd = sharePerWinner;
-                                        updatedAnswers = (player.answers || []).map(a => {
-                                            if (a.questionIndex === currentIndex) {
-                                                return { ...a, potBonus: sharePerWinner };
-                                            }
-                                            return a;
-                                        });
-
-                                    }
-
-                                    const rawScore = player.score || 0;
-                                    let finalPoints = player.totalPoints || 0;
-                                    finalPoints += pointsToAdd;
-
-                                    const isOnetMode = fresh.isOnetMode === true; // เช็คโหมด
-                    if (!isOnetMode && totalQuestions > 0 && rawScore === totalQuestions) {
-                        finalPoints += 1;
-                    }
-
-                                    tx.update(playerRef, { 
-                                        ...(wagerWinners.includes(playerName)&&sharePerWinner>0?{answers:updatedAnswers}:{}),
-                                        score: rawScore,
-                                        totalPoints: finalPoints,
-                                        pointsLastRound: finalPoints,
-                                        correctStreak: newStreak // <-- บันทึก Streak ใหม่ลง DB
-                                    });
-
-                                    newPublicLeaderboard.push({
-                                        ...player, 
-                                        score: rawScore,
-                                        totalPoints: finalPoints, 
-                                        pointsLastRound: finalPoints,
-                                        answers: updatedAnswers, 
-                                        correctStreak: newStreak // <-- ส่งค่าใหม่ไปแสดงผลที่หน้าจอทุกคน
-                                    });
-                                }
-                            });
-                            
-                            const pzPatch=pzAvailable?await mkm29OpenRound(fresh,Object.fromEntries(newPublicLeaderboard.map(p=>[p.name,p])),roomId,false).catch(e=>{console.warn("Power Zone setup",e);return {pzConfig:{power:false,market:false,mode:"hybrid"},pz:null,pzOpenedAt:null};}):{pzConfig:{power:false,market:false,mode:"hybrid"},pz:null,pzOpenedAt:null};
-                            tx.update(gameRef, { 
-                                ...pzPatch,
-                                scoresCalculated:true,
-                                centralPot: newRemainder,
-                                publicLeaderboard: newPublicLeaderboard 
-                            });
-                            
-
-   });
-  }catch(error){job.error=error;console.error('Sync round transaction',error);}
-  // Keep the per-round job registered until a new round; retry only on explicit request.
-  if(currentLiveGameId===roomId&&cachedGameData?.currentQuestionIndex===currentIndex&&cachedGameData?.status==='results'&&!liveGameView.classList.contains('hidden'))syncDataAndRender();
- })();
- return job.promise;
-}
-function mkm291ScoringStatus(g){
- if(g.scoresCalculated||g.cardMode||g.status!=='results')return;
- const next=document.getElementById('next-sync-question-btn');if(!next)return;
- next.disabled=true;
- const job=mkm291ScoreJob,key=currentLiveGameId+':'+g.currentQuestionIndex;
- next.textContent=!mkm291PlayersReady?'กำลังรับข้อมูลผู้เล่น…':job?.key===key&&job.error?'บันทึกคะแนนไม่สำเร็จ':'กำลังบันทึกคะแนน…';
- if(job?.key===key&&job.error){
-  const retry=document.createElement('button');retry.type='button';retry.className='mt-2 w-full bg-amber-400 text-slate-900 rounded-xl p-3 font-bold';retry.textContent='ลองบันทึกคะแนนอีกครั้ง';
-  retry.onclick=()=>{mkm291ScoreJob=null;syncDataAndRender();};next.insertAdjacentElement('beforebegin',retry);
- }
-}
-
 function calculateFinalPodiumScores(gameData) {
     if (!gameData || !gameData.shuffledQuiz || !gameData.players) {
         return gameData.players || {};
@@ -22674,9 +22531,7 @@ function calculateFinalPodiumScores(gameData) {
 
 // ตัวแปรสำหรับเก็บข้อมูลชั่วคราว (Data Optimization)
 let cachedGameData = null;
-let cachedPlayerData = {};
-let mkm291PlayersReady=false;
-let mkm291ScoreJob=null; 
+let cachedPlayerData = {}; 
 let unsubscribePlayerDocListener = null;
 let unsubscribePlayersCollectionListener = null;
 
@@ -22688,7 +22543,6 @@ function listenForSyncGameUpdates() {
 
     // === [เพิ่มส่วนนี้] ล้างข้อมูลเก่าทิ้งก่อนเริ่มฟังห้องใหม่เสมอ ===
     cachedPlayerData = {}; 
-    mkm291PlayersReady=false; mkm291ScoreJob=null;
     cachedGameData = null;
     // ======================================================
 
@@ -22721,8 +22575,7 @@ function listenForSyncGameUpdates() {
     const playersColRef = collection(db, `artifacts/${appId}/public/data/syncGames/${currentLiveGameId}/players`);
 
     if (currentMode === 'admin') {
-        unsubscribePlayersCollectionListener = onSnapshot(playersColRef, {includeMetadataChanges:true}, (snapshot) => {
-            if(!snapshot.metadata.fromCache&&!snapshot.metadata.hasPendingWrites)mkm291PlayersReady=true;
+        unsubscribePlayersCollectionListener = onSnapshot(playersColRef, (snapshot) => {
             snapshot.docChanges().forEach((change) => {
                 if (change.type === "added" || change.type === "modified") {
                     cachedPlayerData[change.doc.id] = change.doc.data();
@@ -22781,7 +22634,6 @@ function syncDataAndRender() {
         updateStudentSyncView(mergedGameData);
     }
     mkm22AfterSync(mergedGameData);
-    mkm29Render(mergedGameData,false,currentMode,localTeamPlayers||[],currentLiveGameId);
     window.MKMPerf?.end('Sync',mkm27Start);
 }
 
@@ -23088,9 +22940,121 @@ function updateAdminSyncView(gameData) {
             if (variant === 'reveal_at_end' || variant === 'anonymous_reveal_end') {
                 renderAdminSyncDashboard(gameData, true, gameData.reviewQuestionIndex);
             } else {
-                mkm291ScoreSync(gameData);
+                // ตรวจสอบว่าคำนวณคะแนนรอบนี้ไปหรือยัง
+                if (gameData.status === 'results' && !gameData.scoresCalculated && !gameData.cardMode) {
+                    (async () => {
+                        try {
+                            const gameRef = doc(db, `artifacts/${appId}/public/data/syncGames`, currentLiveGameId);
+                            // 1. ล็อคสถานะเพื่อป้องกันการคำนวณซ้ำ
+                            await updateDoc(gameRef, { scoresCalculated: true }); 
+
+                            const playersToCalculate = cachedPlayerData || {}; 
+                            const totalQuestions = gameData.shuffledQuiz.questions.length;
+                            const currentIndex = gameData.currentQuestionIndex;
+                            const batch = writeBatch(db);
+
+                            // --- 2. ระบบคำนวณกองกลาง (The Pot System) ---
+                            let potFromLosers = 0;
+                            const wagerWinners = []; 
+
+                            Object.entries(playersToCalculate).forEach(([pid, player]) => {
+                                if (player.status !== 'inactive') {
+                                    const currentAns = (player.answers || []).find(a => a.questionIndex === currentIndex);
+                                    
+                                    if (currentAns && currentAns.powerupUsed === 'wagerMultiplier') {
+                                        const wager = currentAns.wagerAmount || 0;
+                                        if (currentAns.isCorrect) {
+                                            wagerWinners.push(pid); 
+                                        } else {
+                                            potFromLosers += wager; 
+                                        }
+                                    }
+                                }
+                            });
+
+                            const previousPot = gameData.centralPot || 0;
+                            const totalPotToDistribute = previousPot + potFromLosers;
+                            
+                            let sharePerWinner = 0;
+                            let newRemainder = totalPotToDistribute;
+
+                            if (wagerWinners.length > 0 && totalPotToDistribute > 0) {
+                                sharePerWinner = Math.floor(totalPotToDistribute / wagerWinners.length);
+                                newRemainder = totalPotToDistribute % wagerWinners.length;
+                            }
+
+                            const newPublicLeaderboard = []; 
+
+                            // 3. อัปเดตข้อมูลผู้เล่นแต่ละคน
+                            Object.values(playersToCalculate).forEach(player => {
+                                if (player.status !== 'inactive') {
+                                    const playerName = player.name;
+                                    const playerRef = doc(db, `artifacts/${appId}/public/data/syncGames/${currentLiveGameId}/players`, playerName);
+                                    
+                                    // หาคำตอบของรอบนี้
+                                    const currentAns = (player.answers || []).find(a => a.questionIndex === currentIndex);
+                                    
+                                    let pointsToAdd = 0;
+                                    let updatedAnswers = player.answers;
+                                    // ▼▼▼ [แก้ไขจุดนี้] ถ้าไม่มีคำตอบ (หมดเวลา) ให้รีเซ็ต Streak ▼▼▼
+                                    let newStreak = player.correctStreak;
+                                    if (!currentAns) {
+                                        newStreak = 0; // ไม่ตอบ = Streak หลุด
+                                    }
+                                    // ▲▲▲
+                                    
+                                    if (wagerWinners.includes(playerName) && sharePerWinner > 0) {
+                                        pointsToAdd = sharePerWinner;
+                                        updatedAnswers = (player.answers || []).map(a => {
+                                            if (a.questionIndex === currentIndex) {
+                                                return { ...a, potBonus: sharePerWinner };
+                                            }
+                                            return a;
+                                        });
+                                        batch.update(playerRef, { answers: updatedAnswers });
+                                    }
+
+                                    const rawScore = player.score || 0;
+                                    let finalPoints = player.totalPoints || 0;
+                                    finalPoints += pointsToAdd;
+
+                                    const isOnetMode = gameData.isOnetMode === true; // เช็คโหมด
+                    if (!isOnetMode && totalQuestions > 0 && rawScore === totalQuestions) {
+                        finalPoints += 1;
+                    }
+
+                                    batch.update(playerRef, { 
+                                        score: rawScore,
+                                        totalPoints: finalPoints,
+                                        pointsLastRound: finalPoints,
+                                        correctStreak: newStreak // <-- บันทึก Streak ใหม่ลง DB
+                                    });
+
+                                    newPublicLeaderboard.push({
+                                        ...player, 
+                                        score: rawScore,
+                                        totalPoints: finalPoints, 
+                                        pointsLastRound: finalPoints,
+                                        answers: updatedAnswers, 
+                                        correctStreak: newStreak // <-- ส่งค่าใหม่ไปแสดงผลที่หน้าจอทุกคน
+                                    });
+                                }
+                            });
+                            
+                            batch.update(gameRef, { 
+                                centralPot: newRemainder,
+                                publicLeaderboard: newPublicLeaderboard 
+                            });
+                            
+                            await batch.commit();
+                            console.log(`Pot Distributed. Leaderboard Updated.`);
+
+                        } catch (error) {
+                            console.error("Error calculating final scores with pot:", error);
+                        }
+                    })();
+                }
                 renderAdminSyncDashboard(gameData, true, gameData.currentQuestionIndex);
-                mkm291ScoringStatus(gameData);
             }
             break;
             
@@ -24769,7 +24733,6 @@ async function handleSyncAnswerSubmit(answerValue, question, gameData, playerNam
         originalQuestionText: question.questionText || question.stem,
         wasConfident: isConfident || false,
         pointsAwarded: pointsForThisQuestion,
-        ...(mkm29Enabled(gameData)?{pzBase:isCorrect?weight*(gameData.isConfidenceScoringEnabled&&isConfident?2:1):0,pzTime:Date.now(),pzWeight:isCorrect?weight:0}:{}),
         powerupUsed: activePowerup,
         wagerAmount: parseInt(wagerAmount, 10) || 0,
         
@@ -24804,7 +24767,6 @@ async function handleSyncAnswerSubmit(answerValue, question, gameData, playerNam
         answers: newAnswersArray,
         score: newRawScore, // บันทึกเป็นคะแนนตามน้ำหนัก
         totalPoints: increment(pointsForThisQuestion),
-        ...(mkm29Enabled(gameData)?{submittedAt:serverTimestamp()}:{}),
         answered: true,
         lastAnswerIndex: (questionType === 'multiple_choice' || questionType === 'true_false') ? parseInt(answerValue) : null,
         lastAnswerValue: answerText,
@@ -28249,7 +28211,6 @@ function mkm22BossSettings(){
  const boss=document.querySelector('input[name="syncVariant"]:checked')?.value==='boss_battle';
  const panel=document.getElementById('mkm22-boss-settings');if(panel)panel.hidden=!boss;
  const market=document.getElementById('enable-black-market-checkbox'),card=['card','card_live'].includes(document.querySelector('input[name="syncInputMode"]:checked')?.value);if(market)market.disabled=boss||card;
- const pz=document.getElementById('pz-sync-options'),variant=document.querySelector('input[name="syncVariant"]:checked')?.value;if(pz)pz.querySelectorAll('input,select').forEach(el=>el.disabled=boss||card||['exam_strict','competition','reveal_at_end','anonymous_reveal_end'].includes(variant));
 }
 function mkm22Bind(){
  document.addEventListener('pointerdown',mkm22Unlock,{capture:true,passive:true});
@@ -28289,9 +28250,9 @@ async function srConfigure(quizId){
         if(!quiz?.questions?.length)throw Error('ไม่พบแบบทดสอบ');
         const projectId=quiz.projectId||currentProjectId||null;
         let roster=[];if(projectId){const p=await getDoc(doc(db,'artifacts/'+appId+'/public/data/projects',projectId));if(p.exists())roster=[...new Set((p.data().students||[]).filter(n=>typeof n==='string'&&n.trim()))];}
-        const root=srPanel('ตั้งค่าเกมสด', '<p class="font-bold mb-3">'+srE(quiz.topic||'แบบทดสอบ')+'</p><label class="block font-semibold mb-1">รูปแบบการเล่น</label><select id="sr-mode" class="w-full border rounded-lg p-3 mb-2"><option value="nickname">มือถือ • ตั้งชื่อเล่นเอง</option><option value="roster">มือถือ • เลือกชื่อจากรายชื่อ ('+roster.length+' คน)</option><option value="card">สแกนบัตร QR / OMR • ใช้รายชื่อเท่านั้น</option></select><p id="sr-mode-note" class="text-sm text-gray-600 mb-4"></p><label class="block font-semibold mb-1">เวลาต่อข้อ</label><select id="sr-duration" class="w-full border rounded-lg p-3 mb-4">'+[5,10,20,30,60,90,120,180,240,300].map(n=>'<option value="'+n+'" '+(n===30?'selected':'')+'>'+n+' วินาที</option>').join('')+'</select><label class="block font-semibold mb-1">คะแนนเต็มต่อข้อ</label><select id="sr-base" class="w-full border rounded-lg p-3 mb-4"><option value="1000">มาตรฐาน 1,000</option><option value="2000">สองเท่า 2,000</option><option value="0">ไม่คิดคะแนน</option></select>' + mkmAvatarSwitchHTML("sr-show-avatars") + mkm29Settings("pz-race") + (window.MKMTheme?.optionsHTML("mkm24-race")||"") + '<p class="text-sm text-gray-600 mb-3">ตอบถูกเร็วได้คะแนนสูงกว่า • ตอบผิดหรือหมดเวลา 0 คะแนน</p><button id="sr-create" class="w-full bg-indigo-600 text-white rounded-lg p-3 font-bold">สร้างห้องเกมสด</button><p id="sr-create-msg" class="text-red-600 mt-2 text-sm"></p>');
+        const root=srPanel('ตั้งค่าเกมสด', '<p class="font-bold mb-3">'+srE(quiz.topic||'แบบทดสอบ')+'</p><label class="block font-semibold mb-1">รูปแบบการเล่น</label><select id="sr-mode" class="w-full border rounded-lg p-3 mb-2"><option value="nickname">มือถือ • ตั้งชื่อเล่นเอง</option><option value="roster">มือถือ • เลือกชื่อจากรายชื่อ ('+roster.length+' คน)</option><option value="card">สแกนบัตร QR / OMR • ใช้รายชื่อเท่านั้น</option></select><p id="sr-mode-note" class="text-sm text-gray-600 mb-4"></p><label class="block font-semibold mb-1">เวลาต่อข้อ</label><select id="sr-duration" class="w-full border rounded-lg p-3 mb-4">'+[5,10,20,30,60,90,120,180,240,300].map(n=>'<option value="'+n+'" '+(n===30?'selected':'')+'>'+n+' วินาที</option>').join('')+'</select><label class="block font-semibold mb-1">คะแนนเต็มต่อข้อ</label><select id="sr-base" class="w-full border rounded-lg p-3 mb-4"><option value="1000">มาตรฐาน 1,000</option><option value="2000">สองเท่า 2,000</option><option value="0">ไม่คิดคะแนน</option></select>' + mkmAvatarSwitchHTML("sr-show-avatars") + (window.MKMTheme?.optionsHTML("mkm24-race")||"") + '<p class="text-sm text-gray-600 mb-3">ตอบถูกเร็วได้คะแนนสูงกว่า • ตอบผิดหรือหมดเวลา 0 คะแนน</p><button id="sr-create" class="w-full bg-indigo-600 text-white rounded-lg p-3 font-bold">สร้างห้องเกมสด</button><p id="sr-create-msg" class="text-red-600 mt-2 text-sm"></p>');
         window.MKMTheme?.bindConfig('mkm24-race',root);
-        const $=id=>root.querySelector('#'+id),mode=$('sr-mode');mode.onchange=()=>{for(const id of ['pz-race-power','pz-race-market','pz-race-mode']){const el=$(id);if(el)el.disabled=mode.value==='card';}$('sr-mode-note').textContent=mode.value==='card'?'ใช้บัตรและเครื่องสแกนเดิม (หลายเครื่องได้) • ความเร็ววัดจากเวลาที่ระบบสแกนสำเร็จ':mode.value==='roster'?'เลือกชื่อครั้งเดียวก่อนเข้าห้อง ไม่ตั้งชื่อเล่นซ้ำ':'กรอกชื่อเล่นครั้งเดียวแล้วเข้าห้องรอครูเริ่ม';};mode.onchange();
+        const $=id=>root.querySelector('#'+id),mode=$('sr-mode');mode.onchange=()=>{$('sr-mode-note').textContent=mode.value==='card'?'ใช้บัตรและเครื่องสแกนเดิม (หลายเครื่องได้) • ความเร็ววัดจากเวลาที่ระบบสแกนสำเร็จ':mode.value==='roster'?'เลือกชื่อครั้งเดียวก่อนเข้าห้อง ไม่ตั้งชื่อเล่นซ้ำ':'กรอกชื่อเล่นครั้งเดียวแล้วเข้าห้องรอครูเริ่ม';};mode.onchange();
         $('sr-create').onclick=async()=>{const m=mode.value;const opts={duration:Number($('sr-duration').value),points:Number($('sr-base').value),showAvatars:$('sr-show-avatars').checked,themeOptions:window.MKMTheme?.getConfig('mkm24-race',root)||{mkmTheme:'winter',mkmSnow:true}};
             if(m!=='nickname'&&!roster.length){$('sr-create-msg').textContent='โปรเจคนี้ไม่มีรายชื่อนักเรียน';return;}
             if(m==='card'&&(roster.length>60||roster.some(n=>n.includes('/')))){$('sr-create-msg').textContent='บัตรสแกนรองรับ 1–60 คน และชื่อไม่มี /';return;}
@@ -28301,7 +28262,7 @@ async function srConfigure(quizId){
                 if(m==='card'){await handleStartSyncMode(quizId,false,'classic',true,true,{pin,...opts,quiz:{...quiz,projectId}});root.remove();return;}
                 const uid=srUid();if(!uid)throw Error('ยังไม่ได้เชื่อมต่อบัญชี กรุณารอสักครู่');
                 const shuffledQuiz=getShuffledQuiz(quiz);
-                const ref=await addDoc(collection(db,'artifacts/'+appId+'/public/data/liveGames'),{raceVersion:16,hostUid:uid,quizId,projectId,status:'lobby',gamePin:pin,currentQuestionIndex:-1,raceJoinMode:m,raceRoster:m==='roster'?roster:[],timerDuration:opts.duration,racePoints:opts.points,showAvatars:opts.showAvatars,pzConfig:mkm29Config("pz-race",m!=="card"&&opts.showAvatars),...opts.themeOptions,players:{},createdAt:serverTimestamp(),shuffledQuiz});
+                const ref=await addDoc(collection(db,'artifacts/'+appId+'/public/data/liveGames'),{raceVersion:16,hostUid:uid,quizId,projectId,status:'lobby',gamePin:pin,currentQuestionIndex:-1,raceJoinMode:m,raceRoster:m==='roster'?roster:[],timerDuration:opts.duration,racePoints:opts.points,showAvatars:opts.showAvatars,...opts.themeOptions,players:{},createdAt:serverTimestamp(),shuffledQuiz});
                 root.remove();await srWatch(ref.id,'admin');
             }catch(e){$('sr-create-msg').textContent='สร้างห้องไม่สำเร็จ: '+e.message; $('sr-create').disabled=false;}
         };
@@ -28316,38 +28277,15 @@ async function srAwaitUid(){
         if(settled)unsub?.();
     });
 }
-// V29.1: prioritize an ongoing room over a finished room with a recycled PIN.
-function mkm291FindRaceRoom(docs,uid){
- const rooms=docs.filter(d=>d.data()?.raceVersion===16);
- const ongoing=rooms.filter(d=>['lobby','question','summary'].includes(d.data().status));
- const recent=(a,b)=>(srTs(b.data().createdAt)||0)-(srTs(a.data().createdAt)||0);
- return ongoing.filter(d=>d.data().players?.[uid]?.status==='active').sort(recent)[0]||ongoing.sort(recent)[0]||rooms.filter(d=>d.data().status==='podium'&&d.data().players?.[uid]?.status==='active').sort(recent)[0]||null;
-}
-// DOM-only, idempotent; does not change room membership or create listeners.
-function mkm291RaceControls(s,g){
- const root=liveGameView.querySelector('.sr-game'),header=root?.querySelector('.sr-top');
- if(!header||!['lobby','question','summary'].includes(g.status))return;
- if(s.role==='admin'){
-  if(!header.querySelector('[data-mkm291-pin]')){
-   const pin=document.createElement('span');pin.className='sr-pill';pin.dataset.mkm291Pin='1';
-   pin.style.cssText='font-size:1.05rem;font-weight:900;letter-spacing:.05em;white-space:nowrap;background:#ffdc7870;color:#fff;border-color:#ffe49a';
-   pin.setAttribute('aria-label','รหัสเข้าร่วมเกมสด');pin.textContent='PIN: '+String(g.gamePin||'—');header.append(pin);
-  }
- }else if(g.status!=='lobby'&&!header.querySelector('[data-mkm291-exit]')){
-  const b=document.createElement('button');b.type='button';b.className='sr-pill';b.dataset.mkm291Exit='1';b.style.cssText='cursor:pointer;min-height:40px;white-space:normal;';
-  b.textContent='ออกชั่วคราว';b.title='กลับเข้าด้วย PIN เดิม คะแนนและตัวละครยังอยู่';b.onclick=()=>{if(srState===s)srLeave('student');};header.append(b);
- }
-}
 async function srFindRoom(pin,root){
     if(!/^\d{4}$/.test(pin))throw Error('กรุณากรอกรหัส 4 หลัก');
     const uid=await srAwaitUid();
     const snaps=await getDocsFromServer(query(collection(db,'artifacts/'+appId+'/public/data/liveGames'),where('gamePin','==',pin)));
     if(!root.isConnected)return;
-    const found=mkm291FindRaceRoom(snaps.docs,uid);
-    if(!found)throw Error('ไม่พบห้องเกมสด หรือเกมสิ้นสุดแล้ว');
+    const found=snaps.docs.find(d=>{const g=d.data();return g.raceVersion===16&&(g.status==='lobby'||(['question','summary','podium'].includes(g.status)&&g.players?.[uid]?.status==='active'));});
+    if(!found)throw Error('ไม่พบห้องเกมสดมือถือ หรือห้องเริ่ม/ปิดไปแล้ว');
     const g=found.data();
     if(g.players?.[uid]?.status==='active'){root.remove();await srWatch(found.id,'student',{playerId:uid,initialGame:g});return;}
-    if(g.status!=='lobby')throw Error('เกมเริ่มแล้ว • กลับเข้าได้ด้วยบัญชีเดิมที่เคยเข้าร่วมเท่านั้น');
     root.remove();await srJoinForm(found.id,g);
 }
 async function srJoinForm(id,g){
@@ -28379,7 +28317,7 @@ async function srJoin(id,name,avatar=null){
     });
 }
 function srClear(){if(!srState)return;clearInterval(srState.clock);clearTimeout(srState.verifyTimer);srState.unsub?.();if(unsubscribeLiveGameListener===srState.unsub)unsubscribeLiveGameListener=null;srState=null;}
-function srLeave(role){mkm29Module?.closeDialog();srClear();sessionStorage.removeItem('activeGameSession');showView(role==='admin'?'admin-dashboard':'student');}
+function srLeave(role){srClear();sessionStorage.removeItem('activeGameSession');showView(role==='admin'?'admin-dashboard':'student');}
 async function srResume(state){
     const uid=await srAwaitUid();
     if(state.playerId&&state.role==='student'&&state.playerId!==uid){sessionStorage.removeItem('activeGameSession');showMessage('บัญชีผู้เล่นเปลี่ยนไป กรุณาเข้าร่วมห้องด้วยบัญชีเดิม');return;}
@@ -28389,7 +28327,7 @@ async function srResume(state){
 function srApplyGame(s,g){
     if(srState!==s)return;
     const mkm27Start=window.MKMPerf?.start();
-    s.g=g;window.MKMTheme?.applyLiveRoom(g);currentQuizData=g.shuffledQuiz;currentLiveGamePin=g.gamePin;srRender(s);mkm291RaceControls(s,g);mkm22AfterRace(s);mkm29Render(g,true,s.role,s.playerId?[s.playerId]:[],s.id);
+    s.g=g;window.MKMTheme?.applyLiveRoom(g);currentQuizData=g.shuffledQuiz;currentLiveGamePin=g.gamePin;srRender(s);mkm22AfterRace(s);
     window.MKMPerf?.end('Live',mkm27Start);
 }
 function srHasMembership(...args){return mkm28GameModule.srHasMembership(...args);}
@@ -28440,16 +28378,16 @@ function srUpdateCounter(...args){return mkm28GameModule.srUpdateCounter(...args
 
 function srTick(...args){return mkm28GameModule.srTick(...args);}
 function srAction(...args){return mkm28GameModule.srAction(...args);}
-async function srHostChange(s,status){const ref=doc(db,srPath(s.id));return runTransaction(db,async tx=>{const g=(await tx.get(ref)).data();if(g.hostUid!==srUid())throw Error('ไม่ใช่เจ้าของห้อง');tx.update(ref,{status,...(['podium','finished','cancelled'].includes(status)?{pz:null,pzOpenedAt:null}:{})});});}
+async function srHostChange(s,status){const ref=doc(db,srPath(s.id));return runTransaction(db,async tx=>{const g=(await tx.get(ref)).data();if(g.hostUid!==srUid())throw Error('ไม่ใช่เจ้าของห้อง');tx.update(ref,{status});});}
 async function srKick(s,id){const ref=doc(db,srPath(s.id));return runTransaction(db,async tx=>{const g=(await tx.get(ref)).data();if(g.status!=='lobby'||g.hostUid!==srUid())throw Error('ไม่สามารถนำผู้เล่นออกได้');const players={...g.players};delete players[id];tx.update(ref,{players});});}
 async function srAdvance(s){return srAction(s,()=>runTransaction(db,async tx=>{const ref=doc(db,srPath(s.id)),g=(await tx.get(ref)).data();if(g.hostUid!==srUid()||!['lobby','summary'].includes(g.status)||s.g.status!==g.status||s.g.currentQuestionIndex!==g.currentQuestionIndex)throw Error('สถานะห้องเปลี่ยนแล้ว');
-    if(g.status==='summary'&&!mkm29CanAdvance(g))throw Error('รอครบ 15 วินาที');if(!srRank(g.players).length)throw Error('ยังไม่มีผู้เล่น');const i=g.currentQuestionIndex+1;if(i>=g.shuffledQuiz.questions.length){tx.update(ref,{status:'podium',...(mkm29Enabled(g)?{pz:null,pzOpenedAt:null}:{})});return;}
+    if(!srRank(g.players).length)throw Error('ยังไม่มีผู้เล่น');const i=g.currentQuestionIndex+1;if(i>=g.shuffledQuiz.questions.length){tx.update(ref,{status:'podium'});return;}
     tx.update(ref,{status:'question',currentQuestionIndex:i,questionDisplayedAt:serverTimestamp()});
 }));}
 function srSubmit(...args){return mkm28GameModule.srSubmit(...args);}
 async function srClose(s,manual){
     if(s.closing)return;s.closing=true;const i=s.g.currentQuestionIndex;
-    try{let pzAvailable=true;if(mkm29Enabled(s.g))try{await mkm29LoadPower();}catch(e){pzAvailable=false;console.warn("Power Zone unavailable",e);}await runTransaction(db,async tx=>{
+    try{await runTransaction(db,async tx=>{
         const ref=doc(db,srPath(s.id)),g=(await tx.get(ref)).data();if(g.hostUid!==srUid()||g.status!=='question'||g.currentQuestionIndex!==i)return;
         const start=srTs(g.questionDisplayedAt),duration=g.timerDuration*1000;if(start===null)return;
         const active=srRank(g.players),all=active.every(([,p])=>p.pending?.index===i&&srTs(p.pending.submittedAt)!==null);
@@ -28462,7 +28400,7 @@ async function srClose(s,manual){
             const answers=[...(p.answers||[]).filter(a=>a.questionIndex!==i),{questionIndex:i,answer:valid?result.answer:null,isCorrect:correct,points,pointsAwarded:points,timeMs:valid?elapsed:null}];
             players[id]={...p,pending:null,answers,score:answers.reduce((sum,a)=>sum+a.points,0),correctStreak:correct?(p.correctStreak||0)+1:0};
         }
-        const pzPatch=pzAvailable?await mkm29OpenRound(g,players,s.id,true):{pzConfig:{power:false,market:false,mode:"hybrid"}};tx.update(ref,{players,status:'summary',...pzPatch});
+        tx.update(ref,{players,status:'summary'});
     });}catch(e){s.retryCloseAt=Date.now()+2000;console.warn('Live Race close',e);const n=document.getElementById('sr-notice');if(n)n.textContent='กำลังลองบันทึกผลอีกครั้ง: '+e.message;if(manual)showMessage('ปิดรับคำตอบไม่สำเร็จ: '+e.message);}finally{s.closing=false;}
 }
 // Scanner race uses exactly the same live QR/OMR data and camera as Sync, but its own speed scoring and ranking.
@@ -28509,70 +28447,6 @@ async function mkm28PrepareAdmin(){
 
 
 let mkm28GameModule,mkm28GameJob;function mkm28LoadGameModes(){if(mkm28GameModule)return Promise.resolve(mkm28GameModule);if(!mkm28GameJob)mkm28GameJob=import('./modules/game-modes.js').then(m=>mkm28GameModule=m).catch(e=>{mkm28GameJob=null;throw e;});return mkm28GameJob;}
-// V29 Power Zone integration — loaded only in a configured room.
-let mkm29Module=null,mkm29Job=null,mkm29RenderToken=0;
-function mkm29LoadPower(){
- if(mkm29Module)return Promise.resolve(mkm29Module);
- if(!mkm29Job)mkm29Job=import('./modules/power-zone.js').then(m=>mkm29Module=m).catch(e=>{mkm29Job=null;throw e;});
- return mkm29Job;
-}
-function mkm29Enabled(g){return !!(g?.pzConfig?.power||g?.pzConfig?.market);}
-function mkm29Settings(prefix){
- return '<fieldset style="padding:12px;border:1px solid #a7bed3;border-radius:12px;margin:12px 0;color:#234056;background:#edf7fc"><legend class="font-bold">🎮 สิทธิพิเศษประจำข้อ V29</legend><label style="display:block"><input type="checkbox" id="'+prefix+'-power" checked> เปิด Power Zone</label><select id="'+prefix+'-mode" style="max-width:100%;padding:7px;margin:6px 0;border:1px solid #9db9d0;border-radius:8px"><option value="hybrid" selected>2+1 สิทธิ์พลิกเกม (แนะนำ)</option><option value="total">Top 3 คะแนนสะสม</option><option value="points">Top 3 P ประจำข้อ</option><option value="speed">3 คนตอบถูกเร็วที่สุด</option><option value="category">ผู้ชนะ 3 ประเภท</option></select><label style="display:block"><input type="checkbox" id="'+prefix+'-market" checked> เปิดตลาดมืดช่วงเฉลย</label><small>เลือก 15 วินาที • ไม่กระทบคะแนนสอบ • ปิดในโหมดบัตร, Boss, สอบจริง, เฉลยทีเดียว</small></fieldset>';
-}
-function mkm29Config(prefix,allowed=true){return {power:allowed&&document.getElementById(prefix+'-power')?.checked===true,market:allowed&&document.getElementById(prefix+'-market')?.checked===true,mode:document.getElementById(prefix+'-mode')?.value||'hybrid'};}
-function mkm29RoomPath(id,live){return live?srPath(id):'artifacts/'+appId+'/public/data/syncGames/'+id;}
-function mkm29Roster(g,players,live){return Object.entries(players||{}).filter(([,p])=>p?.name&&p.status!=='inactive').map(([id,p])=>({id:live?id:p.name,p,label:live?(g.raceJoinMode==='nickname'?p.name:mkmGivenName(p.name)):(syncAnonEnabled(g)&&!g.isAnonymousRevealed?(g.playerNicknames?.[p.name]||'ผู้เล่น'):mkmGivenName(p.name)),original:srAvatarNormalize(p.avatar,live?id:'sync:'+p.name)}));}
-async function mkm29OpenRound(g,players,id,live){
- if(!mkm29Enabled(g))return {};
- const mod=await mkm29LoadPower();
- return {pz:mod.openRound(g,mkm29Roster(g,players,live),id,live),pzOpenedAt:serverTimestamp()};
-}
-function mkm29CanAdvance(g){if(!mkm29Enabled(g))return true;if(!g.pz||g.pz.round!==g.currentQuestionIndex)return false;const a=g.pzOpenedAt;const t=typeof a==='number'?a:a?.toMillis?.()??(typeof a?.seconds==='number'?a.seconds*1000+(a.nanoseconds||0)/1e6:null);return t!==null&&t!==undefined&&Date.now()>=t+15000;}
-async function mkm29Submit(id,live,actor,kind,item,args,round){
- const mod=await mkm29LoadPower();
- if(live){if(actor!==srUid()||srState?.id!==id||srState?.role!=='student')throw Error('ไม่มีสิทธิ์');}
- else if(currentMode!=='student'||currentLiveGameId!==id||!localTeamPlayers.includes(actor))throw Error('ไม่มีสิทธิ์');
- const ref=doc(db,mkm29RoomPath(id,live));
- return runTransaction(db,async tx=>{
-  const snap=await tx.get(ref),g=snap.data();
-  if(!g||g.status!==(live?'summary':'results')||g.currentQuestionIndex!==round||g.pz?.round!==round||!mkm29Enabled(g))throw Error('ข้อเปลี่ยนแล้ว');
-  const remaining=mod.remaining(g);if(remaining===null||remaining<=0)throw Error('หมดเวลาใช้สิทธิ์');
-  let playerRef=null,actualBalance;
-  if(live){if(g.players?.[actor]?.status!=='active')throw Error('ไม่พบผู้เล่น');}
-  else{playerRef=doc(db,mkm29RoomPath(id,false)+'/players/'+actor);const player=(await tx.get(playerRef)).data();if(!player||player.status==='inactive'||player.name!==actor)throw Error('ไม่พบผู้เล่น');actualBalance=player.totalPoints||0;}
-  if(args.avatar)args={...args,avatar:srAvatarNormalize(args.avatar,actor)};
-  const out=mod.apply(g.pz,g.pzConfig,actor,kind,item,args,actualBalance);
-  const patch={pz:out.state};
-  if(!live&&out.cost){
-   tx.update(playerRef,{totalPoints:actualBalance-out.cost,pointsLastRound:actualBalance-out.cost});
-   if(Array.isArray(g.publicLeaderboard))patch.publicLeaderboard=g.publicLeaderboard.map(p=>p.name===actor?{...p,totalPoints:actualBalance-out.cost,pointsLastRound:actualBalance-out.cost}:p);
-  }
-  tx.update(ref,patch);
- });
-}
-function mkm29SetWaiting(root,text){
- const b=root?.querySelector('#next-sync-question-btn,#sr-next');if(b){b.disabled=true;b.textContent=text;}
-}
-function mkm29Render(g,live,role,ids,id){
- const token=++mkm29RenderToken,root=liveGameView.querySelector('.sync19-game,.sr-game');
- if(!root||!mkm29Enabled(g)||g.status!==(live?'summary':'results')){mkm29Module?.closeDialog();return;}
- if(!g.pz||g.pz.round!==g.currentQuestionIndex){if(role==='admin'&&(live||g.scoresCalculated))mkm29SetWaiting(root,'กำลังเตรียมรอบพิเศษ…');return;}
- if(role==='admin'&&!mkm29CanAdvance(g))mkm29SetWaiting(root,'🔒 รอนับเวลา Power Zone');
- void mkm29LoadPower().then(mod=>{
-  if(token!==mkm29RenderToken||!root.isConnected)return;
-  // Preserve original next label when temporarily disabled before the module arrives.
-  const b=root.querySelector('#next-sync-question-btn,#sr-next');if(b&&!b.dataset.pzText)b.dataset.pzText=g.currentQuestionIndex+1>=g.shuffledQuiz.questions.length?'ดูผลการแข่งขัน':'ข้อต่อไป →';
-  mod.mount({g,root,room:(live?'live:':'sync:')+id,role,live,ids,showAvatars:g.showAvatars!==false,key:mkm22Key,avatar:(v,seed,size)=>srAvatarHTML(v,seed,size),makerHTML:srAvatarMakerHTML,maker:srAvatarMaker,submit:(...args)=>mkm29Submit(id,live,...args),history:role==='admin'?async()=>{const events=(g.pz?.events||[]).map(x=>x.msg).join('\n');return (events||'ยังไม่มีรายการ')+'\nรายการพลังลึกลับไม่เก็บชื่อผู้กระทำในข้อมูลห้องสาธารณะ';}:null});
- }).catch(e=>{console.warn('Power Zone',e);if(role==='admin'&&root.isConnected){const b=root.querySelector('#next-sync-question-btn,#sr-next');if(b){b.disabled=!mkm29CanAdvance(g);b.textContent=b.disabled?'โหลดพลังไม่สำเร็จ • รอครบเวลา':'ข้อต่อไป →';if(b.disabled){const deadline=g.pzOpenedAt,stamp=typeof deadline==='number'?deadline:deadline?.toMillis?.()??(typeof deadline?.seconds==='number'?deadline.seconds*1000+(deadline.nanoseconds||0)/1e6:null);if(stamp!==null&&stamp!==undefined)setTimeout(()=>{if(root.isConnected&&b.isConnected&&token===mkm29RenderToken&&mkm29CanAdvance(g)){b.disabled=false;b.textContent=b.dataset.pzText||'ข้อต่อไป →';}},Math.min(15000,Math.max(0,stamp+15000-Date.now()))+80);}}if(!root.querySelector('.pz-retry')){const retry=document.createElement('button');retry.className='pz-retry bg-white text-indigo-800 p-2 rounded';retry.textContent='ลองโหลด Power Zone อีกครั้ง';retry.onclick=()=>mkm29Render(g,live,role,ids,id);root.append(retry);}}});
-}
-function mkm29KahootReceive(snapshot){
- if(snapshot?.hasPendingWrites)return;
- const show=snapshot?.data?.showKahootJoin===true;
- const btn=document.getElementById('kc-student-open');if(btn){btn.hidden=!show;btn.style.display=show?'':'none';}
- const control=document.getElementById('mkm29-kahoot-switch');if(control&&!snapshot?.hasPendingWrites)control.checked=show;
-}
-
 mkmMathBind();
 mkm22Bind();
 initialize();

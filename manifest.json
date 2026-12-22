@@ -1,7 +1,8 @@
 {
-  "core.js": 1867900,
-  "README.txt": 14367,
-  "index.html": 180652,
+  "manifest.json": 545,
+  "core.js": 1852523,
+  "README.txt": 1790,
+  "index.html": 180202,
   ".nojekyll": 0,
   "assets/avatars-02.webp": 1487104,
   "assets/avatars-01.webp": 1059576,
@@ -12,10 +13,8 @@
   "styles/game-ui.css": 69348,
   "modules/formula-engine.js": 239598,
   "modules/qr-engine.js": 28866,
-  "modules/game-modes.js": 17714,
+  "modules/game-modes.js": 17636,
   "modules/performance.js": 2548,
   "modules/theme.js": 10048,
-  "modules/avatar-catalog.js": 36888,
-  "modules/power-zone.js": 32053,
-  "manifest.json": 581
+  "modules/avatar-catalog.js": 36888
 }
