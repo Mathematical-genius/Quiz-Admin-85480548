@@ -28670,7 +28670,7 @@ function srAction(...args){return mkm28GameModule.srAction(...args);}
 async function srHostChange(s,status){const ref=doc(db,srPath(s.id));return runTransaction(db,async tx=>{const g=(await tx.get(ref)).data();if(g.hostUid!==srUid())throw Error('ไม่ใช่เจ้าของห้อง');tx.update(ref,{status,...(['podium','finished','cancelled'].includes(status)?{pz:null,pzOpenedAt:null}:{})});});}
 async function srKick(s,id){const ref=doc(db,srPath(s.id));return runTransaction(db,async tx=>{const g=(await tx.get(ref)).data();if(g.status!=='lobby'||g.hostUid!==srUid())throw Error('ไม่สามารถนำผู้เล่นออกได้');const players={...g.players};delete players[id];tx.update(ref,{players});});}
 async function srAdvance(s){return srAction(s,()=>runTransaction(db,async tx=>{const ref=doc(db,srPath(s.id)),g=(await tx.get(ref)).data();if(g.hostUid!==srUid()||!['lobby','summary'].includes(g.status)||s.g.status!==g.status||s.g.currentQuestionIndex!==g.currentQuestionIndex)throw Error('สถานะห้องเปลี่ยนแล้ว');
-    if(g.status==='summary'&&!mkm29CanAdvance(g))throw Error('รอครบ 30 วินาที');if(!srRank(g.players).length)throw Error('ยังไม่มีผู้เล่น');const i=g.currentQuestionIndex+1;if(i>=g.shuffledQuiz.questions.length){tx.update(ref,{status:'podium',...(mkm29Enabled(g)?{pz:null,pzOpenedAt:null}:{})});return;}
+    if(g.status==='summary'&&!mkm29CanAdvance(g))throw Error('รอครบ 15 วินาที');if(!srRank(g.players).length)throw Error('ยังไม่มีผู้เล่น');const i=g.currentQuestionIndex+1;if(i>=g.shuffledQuiz.questions.length){tx.update(ref,{status:'podium',...(mkm29Enabled(g)?{pz:null,pzOpenedAt:null}:{})});return;}
     tx.update(ref,{status:'question',currentQuestionIndex:i,questionDisplayedAt:serverTimestamp()});
 }));}
 function srSubmit(...args){return mkm28GameModule.srSubmit(...args);}
@@ -28740,20 +28740,20 @@ let mkm28GameModule,mkm28GameJob;function mkm28LoadGameModes(){if(mkm28GameModul
 let mkm29Module=null,mkm29Job=null,mkm29RenderToken=0;
 function mkm29LoadPower(){
  if(mkm29Module)return Promise.resolve(mkm29Module);
- if(!mkm29Job)mkm29Job=import('./modules/power-zone.js?v=29.3-30s').then(m=>mkm29Module=m).catch(e=>{mkm29Job=null;throw e;});
+ if(!mkm29Job)mkm29Job=import('./modules/power-zone.js?v=29.3').then(m=>mkm29Module=m).catch(e=>{mkm29Job=null;throw e;});
  return mkm29Job;
 }
 function mkm29Enabled(g){return !!(g?.pzConfig?.power||g?.pzConfig?.market);}
 function mkm29Settings(prefix){
  const market=prefix==='pz-sync'?'':'<label style="display:block"><input type="checkbox" id="'+prefix+'-market" checked> เปิดตลาดมืดระหว่างตอบคำถาม</label>';
- return '<fieldset style="padding:12px;border:1px solid #a7bed3;border-radius:12px;margin:12px 0;color:#234056;background:#edf7fc"><legend class="font-bold">⚡ Power Zone V29.3</legend><label style="display:block"><input type="checkbox" id="'+prefix+'-power" checked> เปิดสิทธิ์พิเศษช่วงเฉลย</label><select id="'+prefix+'-mode" style="max-width:100%;padding:7px;margin:6px 0;border:1px solid #9db9d0;border-radius:8px"><option value="hybrid" selected>2+1 สิทธิ์พลิกเกม (แนะนำ)</option><option value="total">Top 3 คะแนนสะสม</option><option value="points">Top 3 P ประจำข้อ</option><option value="speed">3 คนตอบถูกเร็วที่สุด</option><option value="category">ผู้ชนะ 3 ประเภท</option></select>'+market+'<small>30 วินาทีเฉพาะ Power Zone • ปิดพลังตัวละครในโหมดบัตร, Boss, สอบจริง, แข่งขันแบบซ่อนคะแนน, เฉลยทีเดียว หรือปิดตัวละคร</small></fieldset>';
+ return '<fieldset style="padding:12px;border:1px solid #a7bed3;border-radius:12px;margin:12px 0;color:#234056;background:#edf7fc"><legend class="font-bold">⚡ Power Zone V29.3</legend><label style="display:block"><input type="checkbox" id="'+prefix+'-power" checked> เปิดสิทธิ์พิเศษช่วงเฉลย</label><select id="'+prefix+'-mode" style="max-width:100%;padding:7px;margin:6px 0;border:1px solid #9db9d0;border-radius:8px"><option value="hybrid" selected>2+1 สิทธิ์พลิกเกม (แนะนำ)</option><option value="total">Top 3 คะแนนสะสม</option><option value="points">Top 3 P ประจำข้อ</option><option value="speed">3 คนตอบถูกเร็วที่สุด</option><option value="category">ผู้ชนะ 3 ประเภท</option></select>'+market+'<small>15 วินาทีเฉพาะ Power Zone • ปิดพลังตัวละครในโหมดบัตร, Boss, สอบจริง, แข่งขันแบบซ่อนคะแนน, เฉลยทีเดียว หรือปิดตัวละคร</small></fieldset>';
 }
 function mkm29Config(prefix,allowed=true){return {power:allowed&&document.getElementById(prefix+'-power')?.checked!==false,market:allowed&&document.getElementById(prefix==='pz-sync'?'enable-black-market-checkbox':prefix+'-market')?.checked!==false,mode:document.getElementById(prefix+'-mode')?.value||'hybrid',marketPhase:'question',disabledReason:allowed?'':'รูปแบบเกมนี้ไม่รองรับพลังตัวละคร'};}
 function mkm29RoomPath(id,live){return live?srPath(id):'artifacts/'+appId+'/public/data/syncGames/'+id;}
 function mkm29Roster(g,players,live){return Object.entries(players||{}).filter(([,p])=>p?.name&&p.status!=='inactive').map(([id,p])=>({id:live?id:p.name,p,label:live?(g.raceJoinMode==='nickname'?p.name:mkmGivenName(p.name)):(syncAnonEnabled(g)&&!g.isAnonymousRevealed?(g.playerNicknames?.[p.name]||'ผู้เล่น'):mkmGivenName(p.name)),original:srAvatarNormalize(p.avatar,live?id:'sync:'+p.name)}));}
 function mkm29QuestionMarket(g){return !!(g?.pzConfig?.market&&g.pzConfig.marketPhase==='question');}
 function mkm29Lock(g){return !!(g?.pzConfig?.power||(g?.pzConfig?.market&&g.pzConfig.marketPhase!=='question'));}
-function mkm29CanAdvance(g){if(!mkm29Lock(g)||g.pzErrorRound===g.currentQuestionIndex)return true;if(!g.pz||g.pz.round!==g.currentQuestionIndex||g.pz.stage==='question')return false;const a=g.pzOpenedAt;const t=typeof a==='number'?a:a?.toMillis?.()??(typeof a?.seconds==='number'?a.seconds*1000+(a.nanoseconds||0)/1e6:null);return t!==null&&t!==undefined&&Date.now()>=t+30000;}
+function mkm29CanAdvance(g){if(!mkm29Lock(g)||g.pzErrorRound===g.currentQuestionIndex)return true;if(!g.pz||g.pz.round!==g.currentQuestionIndex||g.pz.stage==='question')return false;const a=g.pzOpenedAt;const t=typeof a==='number'?a:a?.toMillis?.()??(typeof a?.seconds==='number'?a.seconds*1000+(a.nanoseconds||0)/1e6:null);return t!==null&&t!==undefined&&Date.now()>=t+15000;}
 function mkm29QuestionTimeOK(g,live,p){if(!live&&g.timerMode!=='per_question')return true;const t=srTs(g.questionDisplayedAt);return t!==null&&Date.now()<t+Number(g.timerDuration)*1000+(live?0:Number(p?.timeBonusThisQuestion||0));}
 async function mkm29Submit(id,live,actor,kind,item,args,round){
  const mod=await mkm29LoadPower();
@@ -28824,7 +28824,7 @@ function mkm29Render(g,live,role,ids,id){
   root.querySelector('.pz-status')?.remove();mod.mount(mkm29Context(g,root,live,role,ids,id));
  }).catch(e=>{console.warn('Power Zone',e);if(token!==mkm29RenderToken||!root.isConnected)return;
   mkm29Status(root,'โหลด Power Zone ไม่สำเร็จ',()=>mkm29Render(g,live,role,ids,id));
-  if(role==='admin'){const b=root.querySelector('#next-sync-question-btn,#sr-next');if(b){b.disabled=!mkm29CanAdvance(g);if(b.disabled){const t=srTs(g.pzOpenedAt);if(t!==null)setTimeout(()=>{if(token===mkm29RenderToken&&b.isConnected&&mkm29CanAdvance(g)){b.disabled=false;b.textContent=b.dataset.pzText||'ข้อต่อไป →';}},Math.max(0,t+30000-Date.now())+100);}else b.textContent=b.dataset.pzText||'ข้อต่อไป →';}}
+  if(role==='admin'){const b=root.querySelector('#next-sync-question-btn,#sr-next');if(b){b.disabled=!mkm29CanAdvance(g);if(b.disabled){const t=srTs(g.pzOpenedAt);if(t!==null)setTimeout(()=>{if(token===mkm29RenderToken&&b.isConnected&&mkm29CanAdvance(g)){b.disabled=false;b.textContent=b.dataset.pzText||'ข้อต่อไป →';}},Math.max(0,t+15000-Date.now())+100);}else b.textContent=b.dataset.pzText||'ข้อต่อไป →';}}
  });
 }
 async function mkm29OpenRound(g,players,id,live){
